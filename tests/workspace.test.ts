@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TEMPLATES } from "@/lib/templates";
 import { appSpecSchema, type AppSpec } from "@/lib/spec";
-import { assignCrew, buildWorkspace, effectiveWorkspace, layoutForSector, placeStations, recentActivity, sanitizeWorkspace, stationStats } from "@/lib/workspace";
+import { assignCrew, buildWorkspace, effectiveWorkspace, layoutForSector, PLAN_LAYOUTS, placeStations, recentActivity, sanitizeWorkspace, stationStats } from "@/lib/workspace";
 import { autoFix, runChecks } from "@/lib/checks";
 import type { Row } from "@/lib/stats";
 
@@ -12,11 +12,12 @@ const spec = (id: string): AppSpec => {
 };
 
 describe("espace de travail 3D", () => {
-  it("les nouveaux logiciels générés n'ont plus de plan 3D (interface 2D)", () => {
+  it("plan 3D/2D pour restaurant, garage et hôtel ; interface 2D pour les autres", () => {
     for (const t of TEMPLATES) {
       const w = t.build().workspace;
-      expect(w?.enabled).toBe(false);
-      expect(w?.stations).toHaveLength(0);
+      const plan = PLAN_LAYOUTS.includes(layoutForSector(t.build().sector));
+      expect(w?.enabled).toBe(plan);
+      expect((w?.stations.length ?? 0) > 0).toBe(plan);
     }
   });
 

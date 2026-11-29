@@ -2,7 +2,7 @@ import { z } from "zod";
 import { MODULES } from "./modules";
 import { getModuleFor } from "./module-variants";
 import { appSpecSchema, entitySchema, widgetSchema, type AppSpec, type Entity, type Widget } from "./spec";
-import { buildWorkspace } from "./workspace";
+import { buildWorkspace, PLAN_LAYOUTS } from "./workspace";
 
 export const SECTORS: Record<string, { label: string; keywords: string[]; modules: string[]; color: string; icon: string }> = {
   restaurant: { label: "Restauration", keywords: ["restaurant", "maquis", "snack", "cafe", "bar", "traiteur", "cuisine", "plat"], modules: ["commandes", "produits", "depenses", "clients"], color: "#f97316", icon: "🍽️" },
@@ -230,8 +230,11 @@ export function composeSpec(diagnosis: Diagnosis): AppSpec {
     dashboard: validWidgets.slice(0, 12),
     automations: [],
     features: { csvExport: true, pdfExport: true, dataAssistant: true },
-    // Interface 2D de gestion (tableau de bord, menu, tableaux) : aucun plan 3D n'est généré. La disposition est
-    // conservée, désactivée, pour que les logiciels existants et l'espace de travail restent cohérents.
-    workspace: { ...buildWorkspace({ sector: `${diagnosis.sector} ${diagnosis.sectorLabel}`, entities }), enabled: false, stations: [] },
+    // Restaurant, garage et hôtel : espace de travail en plan 3D et 2D (zones cliquables reliées à chaque module).
+    // Les autres métiers gardent l'interface 2D de gestion (tableau de bord, menu, tableaux).
+    workspace: (() => {
+      const ws = buildWorkspace({ sector: `${diagnosis.sector} ${diagnosis.sectorLabel}`, entities });
+      return PLAN_LAYOUTS.includes(ws.layout) ? ws : { ...ws, enabled: false, stations: [] };
+    })(),
   });
 }

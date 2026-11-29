@@ -158,8 +158,14 @@ export function sanitizeWorkspace(input: unknown, spec: Pick<AppSpec, "sector" |
 }
 
 /** Espace à afficher : celui du logiciel s'il existe, sinon l'espace par défaut (anciens logiciels). */
+/** Métiers qui gardent le plan 3D et 2D de leurs locaux. */
+export const PLAN_LAYOUTS: WorkspaceLayout[] = ["restaurant", "garage", "hotel"];
+
 export function effectiveWorkspace(spec: AppSpec): Workspace {
-  return spec.workspace ? sanitizeWorkspace(spec.workspace, spec) : buildWorkspace(spec);
+  // Logiciels générés sans plan (désactivé, aucun poste) pour ces métiers : le plan est rétabli.
+  const w = spec.workspace;
+  if (w && !w.enabled && w.stations.length === 0 && !spec.module && PLAN_LAYOUTS.includes(layoutForSector(spec.sector))) return buildWorkspace(spec);
+  return w ? sanitizeWorkspace(w, spec) : buildWorkspace(spec);
 }
 
 /** Position au sol de chaque poste. */

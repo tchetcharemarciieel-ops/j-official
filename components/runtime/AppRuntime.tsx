@@ -153,7 +153,7 @@ function GeneratedRuntime({ projectId, spec, mode, role, perms = null, compact =
   const canConfigure = (role === "owner" || role === "admin" || role === "manager") && (perms === null || perms.includes("parametres"));
   const [wsCommand, setWsCommand] = useState<{ kind: "configure"; n: number } | { kind: "zone"; zone: string; n: number } | null>(null);
   const tabs: { id: string; label: string; icon: LucideIcon }[] = ws.enabled
-    ? [{ id: "__workspace", label: "Espace", icon: Building2 }, { id: "__plan2d", label: "Plan 2D", icon: MapIcon }, ...(canConfigure ? [{ id: "__configure", label: "Configurer", icon: Settings2 }] : [])]
+    ? [{ id: "__workspace", label: "Espace", icon: Building2 }, { id: "__plan2d", label: "Plan 2D", icon: MapIcon }, ...(dataAllowed ? [{ id: "__dashboard", label: "Tableau", icon: LayoutDashboard }] : []), ...(canConfigure ? [{ id: "__configure", label: "Configurer", icon: Settings2 }] : [])]
     : [...(dataAllowed ? [{ id: "__dashboard", label: "Accueil", icon: LayoutDashboard }] : []), ...entities.map((e) => ({ id: e.key, label: e.labelPlural, icon: Table2 }))].slice(0, 4);
   const tabPage = page === "__workspace" && prefs.render === "2d" ? "__plan2d" : page;
   const goTab = (id: string) => {
@@ -178,7 +178,7 @@ function GeneratedRuntime({ projectId, spec, mode, role, perms = null, compact =
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur">
           <div className="flex items-center gap-3 lg:hidden">
-            {!ws.enabled && <button className="rounded-lg border border-slate-200 px-3 py-2" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen} aria-label="Menu"><Menu className="h-4 w-4" aria-hidden /></button>}
+            {(!ws.enabled || dataAllowed) && <button className="rounded-lg border border-slate-200 px-3 py-2" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen} aria-label="Menu"><Menu className="h-4 w-4" aria-hidden /></button>}
             <Brand spec={spec} small />
           </div>
           <div className="relative hidden min-w-0 flex-1 items-center gap-4 lg:flex">
@@ -212,7 +212,7 @@ function GeneratedRuntime({ projectId, spec, mode, role, perms = null, compact =
             </span>
           </div>
         </header>
-        {menuOpen && !ws.enabled && <div className="no-print border-b border-slate-200 bg-white p-3 lg:hidden">{nav}</div>}
+        {menuOpen && (!ws.enabled || dataAllowed) && <div className="no-print border-b border-slate-200 bg-white p-3 lg:hidden">{nav}</div>}
 
         <main className="flex-1 p-4 pb-32 sm:p-6 sm:pb-32 lg:pb-6">
           {data.error && (

@@ -4,6 +4,7 @@ import { MemoryStore } from "@/lib/venue/memory-store";
 import { runOp as garageOp } from "@/lib/garage/engine";
 import { MemoryStore as GarageStore } from "@/lib/garage/memory-store";
 import { garageLive, venueLive } from "@/lib/live-dashboard";
+import { buildBuckets, windows, pctChange, bucketKey, addBuckets } from "@/lib/chart-data";
 
 const OWNER = "00000000-0000-4000-8000-0000000000aa";
 const NOW = new Date("2026-10-28T10:00:00Z");
@@ -41,7 +42,9 @@ describe("tableau de bord en direct : même source que les zones du plan", () =>
     d = venueLive("hotel", store.data, NOW);
     expect(kpi(d, "Recettes du mois").value).toBe((50000).toLocaleString("fr-FR"));
     expect(kpi(d, "Dépenses du mois").value).toBe((12000).toLocaleString("fr-FR"));
-    expect(d.series[0]!.points.at(-1)!.value).toBe(50000);
+    expect(buildBuckets(d.series[0]!.events, "jour", NOW).at(-1)!.value).toBe(50000);
+    expect(buildBuckets(d.series[0]!.events, "mois", NOW).at(-1)!.value).toBe(50000);
+    expect(buildBuckets(d.series[0]!.events, "mois", NOW).at(-1)!.events[0]!.detail).toContain("Séjour");
     expect(d.empty).toBe(false);
 
     await run("stay.status", { id: st.id, to: "partie" });
@@ -76,5 +79,38 @@ describe("tableau de bord en direct : même source que les zones du plan", () =>
     expect(d.kpis.find((x) => x.label === "Interventions en cours")!.value).toBe("1");
     expect(d.kpis.find((x) => x.label === "Véhicules enregistrés")!.value).toBe("1");
     expect(d.breakdowns[0]!.points[0]!.value).toBe(1);
+    expect(d.breakdowns[0]!.items[d.breakdowns[0]!.points[0]!.label]![0]!.open.zone).toBe("atelier");
+  });
+});
+
+describe("données des graphiques interactifs", () => {
+  const ev = (at: string, value: number) => ({ id: at + value, at, value, label: "x", open: {} });
+  it("regroupe par jour, semaine, mois, année sans rien inventer", () => {
+    const events = [ev("2026-10-28T09:00:00Z", 100), ev("2026-10-28T15:00:00Z", 50), ev("2026-10-20T10:00:00Z", 30), ev("2026-09-02T10:00:00Z", 10), ev("2025-05-02T10:00:00Z", 5)];
+    const total = (g: "jour" | "semaine" | "mois" | "annee") => buildBuckets(events, g, NOW).reduce((a, b) => a + b.value, 0);
+    expect(total("jour")).toBe(190);
+    expect(total("semaine")).toBe(190);
+    expect(total("mois")).toBe(195);
+    expect(total("annee")).toBe(195);
+    const jours = buildBuckets(events, "jour", NOW);
+    expect(jours.at(-1)!.key).toBe("2026-10-28");
+    expect(jours.at(-1)!.value).toBe(150);
+    expect(jours.at(-1)!.count).toBe(2);
+    expect(jours.at(-2)!.value).toBe(0);
+  });
+  it("variation en % et comparaison de deux périodes", () => {
+    expect(pctChange(150, 100)).toBe(50);
+    expect(pctChange(50, 100)).toBe(-50);
+    expect(pctChange(10, 0)).toBeNull();
+    const events = [ev("2026-10-28T10:00:00Z", 300), ev("2026-10-10T10:00:00Z", 100)];
+    const w = windows(buildBuckets(events, "jour", NOW), 14, 0);
+    expect(w.curTotal).toBe(300);
+    expect(w.prevTotal).toBe(100);
+    expect(w.pct).toBe(200);
+  });
+  it("les périodes sont contiguës (semaines, mois)", () => {
+    expect(addBuckets("2026-10", "mois", -10)).toBe("2025-12");
+    expect(bucketKey("2026-10-28", "semaine")).toBe("2026-10-26");
+    expect(addBuckets("2026-10-26", "semaine", -1)).toBe("2026-10-19");
   });
 });

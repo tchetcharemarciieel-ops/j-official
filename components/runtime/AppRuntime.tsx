@@ -227,7 +227,7 @@ function GeneratedRuntime({ projectId, spec, mode, role, perms = null, compact =
           ) : page === "__workspace" && ws.enabled ? (
             <WorkspaceView garage={garage} venue={venue} projectId={projectId} spec={spec} ws={ws} mode={mode} role={role} readable={entities.map((e) => e.key)} records={data.records} loading={data.loading} reload={data.reload} prefs={prefs} savePrefs={save} onOpen={goPlan} onClassic={dataAllowed ? () => go("__dashboard") : undefined} perms={perms} command={wsCommand} />
           ) : (
-            <Dashboard2D live={live} onZone={(zone) => { setWsCommand({ kind: "zone", zone, n: Date.now() }); go("__workspace"); }} spec={spec} readable={entities.map((e) => e.key)} records={Object.fromEntries(entities.map((e) => [e.key, rowsFor(e.key)]))} loading={data.loading || liveLoading} onOpen={(k, id) => goSmart(k, id)} onNew={(k) => (go(k), setNewKey(k))} canCreate={(k) => { const e = entities.find((x) => x.key === k); return Boolean(e && can(e, role, "create")); }} />
+            <Dashboard2D demo={mode !== "live"} live={live} onZone={(zone) => { setWsCommand({ kind: "zone", zone, n: Date.now() }); go("__workspace"); }} spec={spec} readable={entities.map((e) => e.key)} records={Object.fromEntries(entities.map((e) => [e.key, rowsFor(e.key)]))} loading={data.loading || liveLoading} onOpen={(k, id) => goSmart(k, id)} onNew={(k) => (go(k), setNewKey(k))} canCreate={(k) => { const e = entities.find((x) => x.key === k); return Boolean(e && can(e, role, "create")); }} />
           )}
         </main>
         {panel && <StationPanel spec={spec} stations={ws.stations} target={panel} role={role} data={data} notify={notify} onClose={() => setPanel(null)} onSelect={setPanel} />}

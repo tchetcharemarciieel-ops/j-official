@@ -8,6 +8,7 @@
  */
 import * as V from "./venue/model";
 import * as G from "./garage/model";
+import type { ChartEvent } from "./chart-data";
 
 export type LiveKpi = { label: string; value: string; unit?: string; hint?: string; zone: string; icon?: string; hot?: boolean };
 export type LivePoint = { label: string; value: number };
@@ -15,8 +16,10 @@ export type LiveItem = { label: string; detail: string; zone: string; tone?: "re
 export type LiveDash = {
   kind: "restaurant" | "hotel" | "garage";
   kpis: LiveKpi[];
-  series: { title: string; unit: string; points: LivePoint[] }[];
-  breakdowns: { title: string; shape: "donut" | "bars"; points: LivePoint[] }[];
+  /** Courbes : liste réelle des opérations (paiements, dépenses) ; regroupées par jour/semaine/mois/année par le graphique. */
+  series: { title: string; unit: string; goodIsDown?: boolean; events: ChartEvent[] }[];
+  /** Répartitions : chaque part garde les opérations qui la composent. */
+  breakdowns: { title: string; shape: "donut" | "bars"; points: LivePoint[]; items: Record<string, ChartEvent[]> }[];
   lists: { title: string; empty: string; items: LiveItem[] }[];
   activity: { id: string; icon: string; title: string; sub: string; at: string; zone: string }[];
   /** Dates (ISO) des fiches créées : alimente la carte « semaine en cours ». */
@@ -26,15 +29,6 @@ export type LiveDash = {
 };
 
 const money = (n: number) => Math.round(n).toLocaleString("fr-FR");
-const DAY_MS = 86_400_000;
-/** Les 14 derniers jours (aujourd'hui inclus) : clé AAAA-MM-JJ et libellé court. */
-function lastDays(n: number, now: Date) {
-  return Array.from({ length: n }, (_, i) => {
-    const d = new Date(now.getTime() - (n - 1 - i) * DAY_MS);
-    return { key: V.today(d), label: d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) };
-  });
-}
-const sumBy = (rows: { at: string; v: number }[], key: string) => rows.filter((r) => r.at.slice(0, 10) === key).reduce((a, r) => a + r.v, 0);
 const top = (m: Map<string, number> | [string, number][], n = 6): LivePoint[] => [...(m instanceof Map ? m.entries() : m)].sort((a, b) => b[1] - a[1]).slice(0, n).map(([label, value]) => ({ label, value }));
 
 type VDoc<T> = V.Doc<T>;
@@ -77,7 +71,9 @@ export function venueLive(kind: "restaurant" | "hotel", d: V.VenueData, now = ne
     );
     const stateCount = new Map<string, number>();
     for (const s of states) stateCount.set(V.ROOM_STATE_LABELS[s], (stateCount.get(V.ROOM_STATE_LABELS[s]) ?? 0) + 1);
-    breakdowns.push({ title: "Chambres par état", shape: "donut", points: top(stateCount) });
+    const roomItems: Record<string, ChartEvent[]> = {};
+    rooms.forEach((r, i) => { const lab = V.ROOM_STATE_LABELS[states[i]!]; (roomItems[lab] ??= []).push({ id: r.id, at: now.toISOString(), value: 0, label: `Chambre ${r.data.number}`, detail: [r.data.type, r.data.floor && `étage ${r.data.floor}`].filter(Boolean).join(" · "), open: { zone: "chambres" } }); });
+    breakdowns.push({ title: "Chambres par état", shape: "donut", points: top(stateCount), items: roomItems });
     lists.push({
       title: "Arrivées et départs du jour",
       empty: "Aucune arrivée ni départ prévu aujourd'hui.",
@@ -98,21 +94,28 @@ export function venueLive(kind: "restaurant" | "hotel", d: V.VenueData, now = ne
     );
     const status = new Map<string, number>();
     for (const o of fin.orders) status.set(V.ORDER_STATUS_LABELS[o.data.status], (status.get(V.ORDER_STATUS_LABELS[o.data.status]) ?? 0) + 1);
-    breakdowns.push({ title: "Commandes du mois par statut", shape: "bars", points: top(status) });
+    const orderItems: Record<string, ChartEvent[]> = {};
+    for (const o of fin.orders) (orderItems[V.ORDER_STATUS_LABELS[o.data.status]] ??= []).push({ id: o.id, at: o.created_at, value: o.data.total, label: `Commande ${o.data.number}`, detail: `${o.data.customer || V.PAY_STATUS_LABELS[o.data.pay_status]}`, open: { zone: "cuisine" } });
+    breakdowns.push({ title: "Commandes du mois par statut", shape: "bars", points: top(status), items: orderItems });
     lists.push({
       title: "Stock à réapprovisionner",
       empty: "Aucun produit sous le seuil.",
       items: [...alerts.out, ...alerts.low].slice(0, 6).map((i) => ({ label: i.data.name, detail: i.data.qty <= 0 ? "Rupture" : `Reste ${V.fmtQty(i.data.qty)} ${i.data.unit}`, zone: "stock", tone: i.data.qty <= 0 ? ("red" as const) : ("amber" as const) })),
     });
   }
-  breakdowns.push({ title: "Dépenses du mois par catégorie", shape: kind === "hotel" ? "bars" : "donut", points: top(fin.byCategory) });
+  const expItems: Record<string, ChartEvent[]> = {};
+  for (const e of fin.expenses) (expItems[e.data.category] ??= []).push({ id: e.id, at: e.data.date, value: e.data.amount, label: e.data.description || e.data.category, detail: e.data.reference || undefined, open: { zone: "bureau" } });
+  breakdowns.push({ title: "Dépenses du mois par catégorie", shape: kind === "hotel" ? "bars" : "donut", points: top(fin.byCategory), items: expItems });
 
-  const days = lastDays(14, now);
-  const pay = payments.filter((p) => p.data.status === "confirme").map((p) => ({ at: p.data.confirmed_at ?? p.data.at, v: p.data.amount }));
-  const exp = (d.expense as VDoc<V.Expense>[]).filter((e) => !e.data.deleted).map((e) => ({ at: e.data.date, v: e.data.amount }));
-  const series = [
-    { title: "Recettes des 14 derniers jours (FCFA)", unit: "FCFA", points: days.map((x) => ({ label: x.label, value: sumBy(pay, x.key) })) },
-    { title: "Dépenses des 14 derniers jours (FCFA)", unit: "FCFA", points: days.map((x) => ({ label: x.label, value: sumBy(exp, x.key) })) },
+  const orderNo = (id: string) => orders.find((o) => o.id === id)?.data.number ?? "";
+  const stayRef = (id: string) => stays.find((x) => x.id === id)?.data.ref ?? "";
+  const payEvents: ChartEvent[] = payments
+    .filter((p) => p.data.status === "confirme")
+    .map((p) => ({ id: p.id, at: p.data.confirmed_at ?? p.data.at, value: p.data.amount, label: `Paiement ${V.PAYMENT_METHOD_LABELS[p.data.method]}`, detail: p.data.target === "stay" ? `Séjour ${stayRef(p.data.target_id)}` : `Commande ${orderNo(p.data.target_id)}`, open: { zone: kind === "hotel" ? "bureau" : "caisse" } }));
+  const expEvents: ChartEvent[] = (d.expense as VDoc<V.Expense>[]).filter((e) => !e.data.deleted).map((e) => ({ id: e.id, at: e.data.date, value: e.data.amount, label: e.data.description || e.data.category, detail: e.data.category, open: { zone: "bureau" } }));
+  const series: LiveDash["series"] = [
+    { title: "Recettes (FCFA)", unit: "FCFA", events: payEvents },
+    { title: "Dépenses (FCFA)", unit: "FCFA", goodIsDown: true, events: expEvents },
   ];
 
   const activity: LiveDash["activity"] = [
@@ -150,20 +153,25 @@ export function garageLive(d: G.GarageData, now = new Date()): LiveDash {
   ];
   const status = new Map<string, number>();
   for (const j of jobs) status.set(G.JOB_STATUS_LABELS[j.data.status], (status.get(G.JOB_STATUS_LABELS[j.data.status]) ?? 0) + 1);
-  const days = lastDays(14, now);
-  const allPay = (d.payment as V.Doc<G.Payment>[]).filter((p) => !p.data.cancelled).map((p) => ({ at: p.data.received_at, v: p.data.amount }));
-  const allExp = (d.expense as V.Doc<G.Expense>[]).filter((e) => !e.data.deleted).map((e) => ({ at: e.data.date, v: e.data.amount }));
+  const invoices = d.invoice as V.Doc<G.Invoice>[];
+  const invNo = (id: string) => invoices.find((i) => i.id === id)?.data.number ?? "";
+  const payEvents: ChartEvent[] = (d.payment as V.Doc<G.Payment>[]).filter((p) => !p.data.cancelled).map((p) => ({ id: p.id, at: p.data.received_at, value: p.data.amount, label: `Paiement ${G.PAYMENT_METHOD_LABELS[p.data.method]}`, detail: `Facture ${invNo(p.data.invoice_id)} · reçu ${p.data.receipt_no}`, open: { zone: "bureau" } }));
+  const expEvents: ChartEvent[] = (d.expense as V.Doc<G.Expense>[]).filter((e) => !e.data.deleted).map((e) => ({ id: e.id, at: e.data.date, value: e.data.amount, label: e.data.description || e.data.category, detail: e.data.category, open: { zone: "bureau" } }));
+  const jobItems: Record<string, ChartEvent[]> = {};
+  for (const j of jobs) (jobItems[G.JOB_STATUS_LABELS[j.data.status]] ??= []).push({ id: j.id, at: j.created_at, value: 0, label: `${j.data.ref} ${plate(j.data.vehicle_id)}`.trim(), detail: j.data.complaint.slice(0, 50), open: { zone: "atelier" } });
+  const expItems: Record<string, ChartEvent[]> = {};
+  for (const e of fin.expenseRows) (expItems[e.data.category] ??= []).push({ id: e.id, at: e.data.date, value: e.data.amount, label: e.data.description || e.data.category, open: { zone: "bureau" } });
   const part = (p: V.Doc) => p as V.Doc<G.Part>;
   return {
     kind: "garage",
     kpis,
     series: [
-      { title: "Recettes des 14 derniers jours (FCFA)", unit: "FCFA", points: days.map((x) => ({ label: x.label, value: sumBy(allPay, x.key) })) },
-      { title: "Dépenses des 14 derniers jours (FCFA)", unit: "FCFA", points: days.map((x) => ({ label: x.label, value: sumBy(allExp, x.key) })) },
+      { title: "Recettes (FCFA)", unit: "FCFA", events: payEvents },
+      { title: "Dépenses (FCFA)", unit: "FCFA", goodIsDown: true, events: expEvents },
     ],
     breakdowns: [
-      { title: "Interventions par statut", shape: "donut", points: top(status) },
-      { title: "Dépenses du mois par catégorie", shape: "bars", points: top(fin.byCategory) },
+      { title: "Interventions par statut", shape: "donut", points: top(status), items: jobItems },
+      { title: "Dépenses du mois par catégorie", shape: "bars", points: top(fin.byCategory), items: expItems },
     ],
     lists: [
       { title: "Pièces à réapprovisionner", empty: "Aucune pièce sous le seuil.", items: [...alerts.out, ...alerts.low].slice(0, 6).map((p) => ({ label: part(p).data.name, detail: part(p).data.qty <= 0 ? "Rupture" : `Reste ${part(p).data.qty}`, zone: "stock", tone: part(p).data.qty <= 0 ? ("red" as const) : ("amber" as const) })) },

@@ -7,6 +7,9 @@ import { dashboardFor, sortWidgets } from "@/lib/auto-dashboard";
 import { orderEntities, profileFor } from "@/lib/ui-profile";
 import { computeWidget, type Row } from "@/lib/stats";
 import type { LiveDash } from "@/lib/live-dashboard";
+import type { ChartEvent, ChartOpen } from "@/lib/chart-data";
+import { InteractiveChart } from "./charts/InteractiveChart";
+import { BreakdownChart } from "./charts/BreakdownChart";
 import type { AppSpec, Widget } from "@/lib/spec";
 
 const PALETTE = ["#2563eb", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444", "#06b6d4"];
@@ -18,7 +21,8 @@ function monthLabel(k: string) {
 }
 
 /** Tableau de bord 2D : cartes de chiffres avec évolution réelle, courbe mensuelle, répartition, activité récente et actions rapides. */
-function ClassicBoard({ spec, readable, records, loading, onOpen, onNew, canCreate, embedded = false }: { spec: AppSpec; readable: string[]; records: Record<string, Row[]>; loading: boolean; onOpen: (entity: string, id?: string) => void; onNew: (entity: string) => void; canCreate: (entity: string) => boolean; embedded?: boolean }) {
+function ClassicBoard({ spec, readable, records, loading, onOpen, onNew, canCreate, embedded = false, demo = false }: { spec: AppSpec; readable: string[]; records: Record<string, Row[]>; loading: boolean; onOpen: (entity: string, id?: string) => void; onNew: (entity: string) => void; canCreate: (entity: string) => boolean; embedded?: boolean; demo?: boolean }) {
+  const openChart = (o: ChartOpen) => { if (o.entity) onOpen(o.entity, o.id); };
   const ordered = useMemo(() => orderEntities(spec), [spec]);
   // Les modules les plus importants pour le métier passent en premier (cartes, graphiques, actions rapides).
   const widgets = useMemo(() => { const rank = (k: string) => ordered.findIndex((e) => e.key === k); const base = sortWidgets(dashboardFor(spec)).filter((w) => readable.includes(w.entity)); const kind = (t: string) => (t === "count" || t === "sum" ? 0 : t === "monthly" || t === "breakdown" ? 1 : 2); return [...base].sort((a, b) => kind(a.type) - kind(b.type) || rank(a.entity) - rank(b.entity)); }, [spec, readable, ordered]);
@@ -76,12 +80,12 @@ function ClassicBoard({ spec, readable, records, loading, onOpen, onNew, canCrea
 
       {(monthly.length > 0 || breaks.length > 0) && (
         <div className="grid gap-4 lg:grid-cols-3">
-          {monthly[0] && <ChartCard className="lg:col-span-2" title={monthly[0].label}><AreaChart spec={spec} w={monthly[0]} rows={rows(monthly[0])} color={PALETTE[0]!} /></ChartCard>}
-          {breaks[0] && <ChartCard title={breaks[0].label}><Donut spec={spec} w={breaks[0]} rows={rows(breaks[0])} /></ChartCard>}
-          {monthly[1] && <ChartCard className="lg:col-span-2" title={monthly[1].label}><AreaChart spec={spec} w={monthly[1]} rows={rows(monthly[1])} color={PALETTE[1]!} /></ChartCard>}
-          {breaks[1] && <ChartCard title={breaks[1].label}><Bars spec={spec} w={breaks[1]} rows={rows(breaks[1])} /></ChartCard>}
-          {monthly.slice(2).map((w, i) => <ChartCard key={w.label} className="lg:col-span-2" title={w.label}><AreaChart spec={spec} w={w} rows={rows(w)} color={PALETTE[(i + 2) % PALETTE.length]!} /></ChartCard>)}
-          {breaks.slice(2).map((w, i) => <ChartCard key={w.label} title={w.label}>{i % 2 ? <Bars spec={spec} w={w} rows={rows(w)} /> : <Donut spec={spec} w={w} rows={rows(w)} />}</ChartCard>)}
+          {monthly[0] && <div className="lg:col-span-2"><AreaChart spec={spec} w={monthly[0]} rows={rows(monthly[0])} color={PALETTE[0]!} onOpen={openChart} demo={demo} /></div>}
+          {breaks[0] && <ChartCard title={breaks[0].label}><Donut spec={spec} w={breaks[0]} rows={rows(breaks[0])} onOpen={openChart} /></ChartCard>}
+          {monthly[1] && <div className="lg:col-span-2"><AreaChart spec={spec} w={monthly[1]} rows={rows(monthly[1])} color={PALETTE[1]!} onOpen={openChart} demo={demo} /></div>}
+          {breaks[1] && <ChartCard title={breaks[1].label}><Donut shape="bars" spec={spec} w={breaks[1]} rows={rows(breaks[1])} onOpen={openChart} /></ChartCard>}
+          {monthly.slice(2).map((w, i) => <div key={w.label} className="lg:col-span-2"><AreaChart spec={spec} w={w} rows={rows(w)} color={PALETTE[(i + 2) % PALETTE.length]!} onOpen={openChart} demo={demo} /></div>)}
+          {breaks.slice(2).map((w, i) => <ChartCard key={w.label} title={w.label}><Donut shape={i % 2 ? "bars" : "donut"} spec={spec} w={w} rows={rows(w)} onOpen={openChart} /></ChartCard>)}
         </div>
       )}
 
@@ -130,71 +134,37 @@ function ChartCard({ title, icon, className = "", children }: { title: string; i
   );
 }
 
-/** Courbe mensuelle en aire (SVG) : un point par mois ayant des fiches. */
-function AreaChart({ spec, w, rows, color }: { spec: AppSpec; w: Widget; rows: Row[]; color: string }) {
-  const r = computeWidget(spec, w, rows);
-  if (r.kind !== "series" || r.points.length === 0) return <p className="py-6 text-sm text-slate-600">Pas encore de données.</p>;
-  return <AreaChartPts title={w.label} unit={r.unit} points={r.points.map((p) => ({ label: monthLabel(p.label), value: p.value }))} color={color} />;
+/** Opérations réelles d'un module (date, montant ou 1, titre de la fiche) : base des graphiques interactifs. */
+function widgetEvents(spec: AppSpec, w: Widget, rows: Row[]): ChartEvent[] {
+  const entity = spec.entities.find((e) => e.key === w.entity);
+  const field = entity?.fields.find((f) => f.key === w.field);
+  const titleField = entity?.fields.find((f) => f.type === "text") ?? entity?.fields[0];
+  const unit = field?.type === "money" ? "FCFA" : undefined;
+  return rows.map((r) => {
+    const raw = w.dateField ? r.data[w.dateField] : r.created_at;
+    const at = typeof raw === "string" && raw ? raw : r.created_at;
+    const v = w.field ? Number(r.data[w.field]) : 1;
+    const value = Number.isFinite(v) ? v : 0;
+    return { id: r.id, at, value, label: String(r.data[titleField?.key ?? ""] ?? entity?.label ?? "Fiche"), detail: entity?.label, open: { entity: w.entity, id: r.id } };
+  });
 }
 
-/** Courbe en aire à partir de points déjà calculés (libellés prêts à afficher). */
-function AreaChartPts({ title, unit, points, color }: { title: string; unit?: string; points: { label: string; value: number }[]; color: string }) {
-  const r = { unit };
-  const w = { label: title };
-  const pts = points;
-  if (pts.length === 0 || pts.every((p) => p.value === 0)) return <p className="py-6 text-sm text-slate-600">Aucune donnée enregistrée sur cette période.</p>;
-  const max = Math.max(...pts.map((p) => p.value), 1);
-  const W = 340, H = 150, padL = 34, padR = 10, padT = 22, padB = 8;
-  const x = (i: number) => (pts.length === 1 ? (padL + W - padR) / 2 : padL + (i * (W - padL - padR)) / (pts.length - 1));
-  const y = (v: number) => H - padB - (v / max) * (H - padT - padB);
-  // Courbe lissée (Catmull-Rom convertie en courbes de Bézier)
-  const P = pts.map((p, i) => [x(i), y(p.value)] as const);
-  let line = `M${P[0]![0].toFixed(1)},${P[0]![1].toFixed(1)}`;
-  for (let i = 0; i < P.length - 1; i++) {
-    const p0 = P[i - 1] ?? P[i]!, p1 = P[i]!, p2 = P[i + 1]!, p3 = P[i + 2] ?? p2;
-    line += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)},${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)},${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+function AreaChart({ spec, w, rows, color, onOpen, demo }: { spec: AppSpec; w: Widget; rows: Row[]; color: string; onOpen: (o: ChartOpen) => void; demo?: boolean }) {
+  const field = spec.entities.find((e) => e.key === w.entity)?.fields.find((f) => f.key === w.field);
+  return <InteractiveChart title={w.label} unit={field?.type === "money" ? "FCFA" : undefined} events={widgetEvents(spec, w, rows)} color={color} onOpen={onOpen} demo={demo} />;
+}
+
+function Donut({ spec, w, rows, onOpen, shape = "donut" }: { spec: AppSpec; w: Widget; rows: Row[]; onOpen: (o: ChartOpen) => void; shape?: "donut" | "bars" }) {
+  const entity = spec.entities.find((e) => e.key === w.entity);
+  const titleField = entity?.fields.find((f) => f.type === "text") ?? entity?.fields[0];
+  const items: Record<string, ChartEvent[]> = {};
+  for (const r of rows) {
+    const v = r.data[w.field ?? ""];
+    const label = v === null || v === undefined || v === "" ? "Non renseigné" : typeof v === "boolean" ? (v ? "Oui" : "Non") : String(v);
+    (items[label] ??= []).push({ id: r.id, at: r.created_at, value: 1, label: String(r.data[titleField?.key ?? ""] ?? entity?.label ?? "Fiche"), detail: entity?.label, open: { entity: w.entity, id: r.id } });
   }
-  const area = `${line} L${x(pts.length - 1).toFixed(1)},${H - padB} L${x(0).toFixed(1)},${H - padB} Z`;
-  const gid = `g${Math.abs([...w.label].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)) % 100000}`;
-  const peak = pts.reduce((bi, p, i) => (p.value > pts[bi]!.value ? i : bi), 0);
-  const label = compact(pts[peak]!.value);
-  const bw = Math.max(34, label.length * 7 + 14);
-  const bx = Math.min(Math.max(x(peak) - bw / 2, padL), W - padR - bw);
-  return (
-    <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-44 w-full" role="img" aria-label={`${w.label} : ${pts.map((p) => `${p.label} ${fmt(p.value, r.unit)}`).join(", ")}`}>
-        <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity="0.4" /><stop offset="100%" stopColor={color} stopOpacity="0" /></linearGradient></defs>
-        {[0, 0.5, 1].map((f) => <g key={f}><line x1={padL} x2={W - padR} y1={H - padB - f * (H - padT - padB)} y2={H - padB - f * (H - padT - padB)} stroke="#e2e8f0" strokeDasharray={f ? "3 4" : undefined} /><text x={padL - 6} y={H - padB - f * (H - padT - padB) + 3} textAnchor="end" className="fill-slate-400 text-[9px]">{compact(Math.round(max * f))}</text></g>)}
-        {pts.length > 1 && <path d={area} fill={`url(#${gid})`} />}
-        {pts.length > 1 && <path d={line} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />}
-        {pts.map((p, i) => <circle key={p.label} cx={x(i)} cy={y(p.value)} r={i === peak ? 4.5 : 3} fill={i === peak ? color : "#fff"} stroke={color} strokeWidth="2"><title>{`${p.label} : ${fmt(p.value, r.unit)}`}</title></circle>)}
-        <g><rect x={bx} y={Math.max(1, y(pts[peak]!.value) - 22)} width={bw} height="16" rx="8" fill={color} /><text x={bx + bw / 2} y={Math.max(1, y(pts[peak]!.value) - 22) + 11.5} textAnchor="middle" className="fill-white text-[10px] font-semibold">{label}</text></g>
-      </svg>
-      <div className="flex justify-between pl-8 pr-2 text-[10px] text-slate-500">{pts.map((p, i) => <span key={`${p.label}-${i}`} className={pts.length > 8 && i % Math.ceil(pts.length / 5) !== 0 ? "invisible" : ""}>{p.label}</span>)}</div>
-    </div>
-  );
-}
-
-/** Répartition en barres de progression avec pourcentage. */
-function Bars({ spec, w, rows }: { spec: AppSpec; w: Widget; rows: Row[] }) {
-  const r = computeWidget(spec, w, rows);
-  if (r.kind !== "series" || r.points.length === 0) return <p className="py-6 text-sm text-slate-600">Pas encore de données.</p>;
-  return <BarsPts points={r.points} />;
-}
-function BarsPts({ points }: { points: { label: string; value: number }[] }) {
-  if (points.length === 0) return <p className="py-6 text-sm text-slate-600">Aucune donnée enregistrée.</p>;
-  const pts = points.slice(0, 6);
-  const total = pts.reduce((a, p) => a + p.value, 0) || 1;
-  return (
-    <ul className="space-y-3.5">
-      {pts.map((p, i) => { const pct = Math.round((p.value / total) * 100); return (
-        <li key={p.label}>
-          <div className="flex items-center justify-between gap-2 text-xs"><span className="min-w-0 truncate text-slate-700">{p.label}</span><span className="shrink-0 font-semibold text-slate-900">{pct}%</span></div>
-          <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${p.label} : ${pct}%`}><div className="h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, background: PALETTE[i % PALETTE.length] }} /></div>
-        </li>
-      ); })}
-    </ul>
-  );
+  const points = Object.entries(items).map(([label, list]) => ({ label, value: list.length })).sort((a, b) => b.value - a.value);
+  return <BreakdownChart title={w.label} shape={shape} points={points} items={items} onOpen={onOpen} />;
 }
 
 /** Semaine en cours : nombre de fiches créées chaque jour (données réelles), aujourd'hui en couleur. */
@@ -222,34 +192,6 @@ function WeekCard({ dates }: { dates: string[] }) {
   );
 }
 
-/** Répartition en anneau (SVG) avec légende chiffrée. */
-function Donut({ spec, w, rows }: { spec: AppSpec; w: Widget; rows: Row[] }) {
-  const r = computeWidget(spec, w, rows);
-  if (r.kind !== "series" || r.points.length === 0) return <p className="py-6 text-sm text-slate-600">Pas encore de données.</p>;
-  return <DonutPts title={w.label} points={r.points} />;
-}
-function DonutPts({ title, points }: { title: string; points: { label: string; value: number }[] }) {
-  if (points.length === 0) return <p className="py-6 text-sm text-slate-600">Aucune donnée enregistrée.</p>;
-  const w = { label: title };
-  const pts = points.slice(0, 6);
-  const total = pts.reduce((a, p) => a + p.value, 0) || 1;
-  const R = 42, C = 2 * Math.PI * R;
-  let acc = 0;
-  return (
-    <div className="flex flex-col items-center gap-4">
-      <svg viewBox="0 0 120 120" className="h-32 w-32 shrink-0 -rotate-90" role="img" aria-label={`${w.label} : ${pts.map((p) => `${p.label} ${p.value}`).join(", ")}`}>
-        <circle cx="60" cy="60" r={R} fill="none" stroke="#f1f5f9" strokeWidth="16" />
-        {pts.map((p, i) => { const len = (p.value / total) * C; const el = <circle key={p.label} cx="60" cy="60" r={R} fill="none" stroke={PALETTE[i % PALETTE.length]} strokeWidth="16" strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-acc}><title>{`${p.label} : ${p.value}`}</title></circle>; acc += len; return el; })}
-        <text x="60" y="64" textAnchor="middle" transform="rotate(90 60 60)" className="fill-slate-900 text-[18px] font-bold">{total}</text>
-        <text x="60" y="48" textAnchor="middle" transform="rotate(90 60 60)" className="fill-slate-400 text-[8px]">Total</text>
-      </svg>
-      <ul className="w-full min-w-0 space-y-1.5 text-sm">
-        {pts.map((p, i) => <li key={p.label} className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: PALETTE[i % PALETTE.length] }} /><span className="min-w-0 flex-1 truncate text-slate-700">{p.label}</span><span className="font-medium text-slate-900">{p.value}</span><span className="w-9 text-right text-xs text-slate-400">{Math.round((p.value / total) * 100)}%</span></li>)}
-      </ul>
-    </div>
-  );
-}
-
 // ---------- Tableau de bord « en direct » : mêmes données que les zones du plan ----------
 
 const SHORTCUTS: Record<LiveDash["kind"], [string, string][]> = {
@@ -264,19 +206,20 @@ type BoardProps = { spec: AppSpec; readable: string[]; records: Record<string, R
  * Restaurant, hôtel, garage : le tableau de bord lit les données des zones du plan (commandes, séjours, paiements,
  * stock, interventions). Il se met à jour dès qu'une action est faite dans une zone ; un clic ouvre la zone concernée.
  */
-export function Dashboard2D(props: BoardProps & { live?: LiveDash | null; onZone?: (zone: string) => void }) {
-  const { live, onZone, ...rest } = props;
-  if (!live || !onZone) return <ClassicBoard {...rest} />;
+export function Dashboard2D(props: BoardProps & { live?: LiveDash | null; onZone?: (zone: string) => void; demo?: boolean }) {
+  const { live, onZone, demo, ...rest } = props;
+  if (!live || !onZone) return <ClassicBoard {...rest} demo={demo} />;
   const hasClassic = rest.readable.some((k) => (rest.records[k] ?? []).length > 0);
   return (
     <div className="space-y-8">
-      <LiveBoard spec={rest.spec} live={live} loading={rest.loading} onZone={onZone} />
-      {hasClassic && <ClassicBoard {...rest} embedded />}
+      <LiveBoard spec={rest.spec} live={live} loading={rest.loading} onZone={onZone} demo={demo} />
+      {hasClassic && <ClassicBoard {...rest} embedded demo={demo} />}
     </div>
   );
 }
 
-function LiveBoard({ spec, live, loading, onZone }: { spec: AppSpec; live: LiveDash; loading: boolean; onZone: (zone: string) => void }) {
+function LiveBoard({ spec, live, loading, onZone, demo }: { spec: AppSpec; live: LiveDash; loading: boolean; onZone: (zone: string) => void; demo?: boolean }) {
+  const openChart = (o: ChartOpen) => { if (o.zone) onZone(o.zone); };
   const today = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
   if (loading) return <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-slate-200/70" />)}</div>;
   const nums = live.kpis.slice(0, live.kpis.length >= 8 ? 8 : live.kpis.length >= 4 ? 4 : live.kpis.length);
@@ -314,10 +257,10 @@ function LiveBoard({ spec, live, loading, onZone }: { spec: AppSpec; live: LiveD
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        {live.series[0] && <ChartCard className="lg:col-span-2" title={live.series[0].title}><AreaChartPts title={live.series[0].title} unit={live.series[0].unit} points={live.series[0].points} color={PALETTE[0]!} /></ChartCard>}
-        {live.breakdowns[0] && <ChartCard title={live.breakdowns[0].title}>{live.breakdowns[0].shape === "donut" ? <DonutPts title={live.breakdowns[0].title} points={live.breakdowns[0].points} /> : <BarsPts points={live.breakdowns[0].points} />}</ChartCard>}
-        {live.series[1] && <ChartCard className="lg:col-span-2" title={live.series[1].title}><AreaChartPts title={live.series[1].title} unit={live.series[1].unit} points={live.series[1].points} color={PALETTE[4]!} /></ChartCard>}
-        {live.breakdowns[1] && <ChartCard title={live.breakdowns[1].title}>{live.breakdowns[1].shape === "donut" ? <DonutPts title={live.breakdowns[1].title} points={live.breakdowns[1].points} /> : <BarsPts points={live.breakdowns[1].points} />}</ChartCard>}
+        {live.series[0] && <div className="lg:col-span-2"><InteractiveChart title={live.series[0].title} unit={live.series[0].unit} events={live.series[0].events} color={PALETTE[0]!} onOpen={openChart} demo={demo} /></div>}
+        {live.breakdowns[0] && <ChartCard title={live.breakdowns[0].title}><BreakdownChart title={live.breakdowns[0].title} shape={live.breakdowns[0].shape} points={live.breakdowns[0].points} items={live.breakdowns[0].items} onOpen={openChart} showValue={live.breakdowns[0].title.startsWith("Dépenses") || live.breakdowns[0].title.startsWith("Commandes")} unit="FCFA" /></ChartCard>}
+        {live.series[1] && <div className="lg:col-span-2"><InteractiveChart title={live.series[1].title} unit={live.series[1].unit} events={live.series[1].events} color={PALETTE[4]!} onOpen={openChart} demo={demo} goodIsDown={live.series[1].goodIsDown} /></div>}
+        {live.breakdowns[1] && <ChartCard title={live.breakdowns[1].title}><BreakdownChart title={live.breakdowns[1].title} shape={live.breakdowns[1].shape} points={live.breakdowns[1].points} items={live.breakdowns[1].items} onOpen={openChart} showValue unit="FCFA" /></ChartCard>}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">

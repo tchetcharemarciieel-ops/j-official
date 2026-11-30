@@ -11,8 +11,8 @@ import { GARAGE_ZONE_IDS, SLOTS, assignCrew, boardKpis, demoCrew, placeStations,
 import { useToast } from "@/components/Toaster";
 import { GaragePanel } from "../garage/GaragePanel";
 import { garageScene } from "../garage/scene";
-import { useGarage } from "../garage/useGarage";
-import { useVenue, venueSettings } from "../venue/useVenue";
+import type { GarageApi } from "../garage/useGarage";
+import { venueSettings, type VenueApi } from "../venue/useVenue";
 import { venueScene } from "../venue/scene";
 import { VenuePanel } from "../venue/VenuePanel";
 import { VenueSetup } from "../venue/VenueSetup";
@@ -78,10 +78,13 @@ type Props = {
   command?: { kind: "configure"; n: number } | { kind: "zone"; zone: string; n: number } | null;
   /** Permissions du poste (null = sans restriction). */
   perms?: string[] | null;
+  /** Données du garage et du restaurant/hôtel : une seule instance, partagée avec le tableau de bord. */
+  garage: GarageApi;
+  venue: VenueApi;
 };
 
 /** Espace de travail : bureau virtuel du logiciel, relié à ses modules et à ses données. */
-export function WorkspaceView({ projectId, spec, ws, mode, role, readable, records, loading, reload, prefs, savePrefs, onOpen, onClassic, perms = null, command = null }: Props) {
+export function WorkspaceView({ projectId, spec, ws, mode, role, readable, records, loading, reload, prefs, savePrefs, onOpen, onClassic, perms = null, command = null, garage, venue }: Props) {
   const myPerms = perms as Permission[] | null;
   const [members, setMembers] = useState<CrewMember[]>([]);
   const [gl, setGl] = useState<{ ok: boolean; low: boolean } | null>(null);
@@ -91,14 +94,12 @@ export function WorkspaceView({ projectId, spec, ws, mode, role, readable, recor
 
   // Garage : zones fonctionnelles (accueil, atelier, stock, bureau, salle de repos) ouvertes dans un panneau latéral.
   const garageMode = ws.layout === "garage";
-  const garage = useGarage(projectId, mode, role, garageMode);
   const notify = useToast();
   const [zone, setZone] = useState<GarageZoneId | null>(null);
   const [jobRequest, setJobRequest] = useState<{ id: string; n: number } | null>(null);
   const garageView = useMemo(() => (garageMode ? garageScene(garage.state, zone, setZone) : undefined), [garageMode, garage.state, zone]);
   // Restaurant et hôtel : questionnaire avant le plan, zones déclarées, panneau latéral.
   const venueKind = ws.layout === "restaurant" || ws.layout === "hotel" ? ws.layout : null;
-  const venue = useVenue(projectId, mode, role, venueKind);
   const vSettings = useMemo(() => venueSettings(venue.state, venueKind ?? "restaurant"), [venue.state, venueKind]);
   // Zones du plan limitées au poste de l'employé.
   const vZones = useMemo(() => (venueKind ? activeZones(vSettings).filter((z) => zoneAllowed(z, myPerms)) : []), [venueKind, vSettings, myPerms]);

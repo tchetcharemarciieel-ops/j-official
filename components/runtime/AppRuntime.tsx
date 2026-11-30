@@ -21,6 +21,9 @@ import { SlidingNotch, SlidingPill, useSlidingIndicator } from "@/components/ui/
 import { ShopApp } from "@/components/shop/ShopApp";
 import { zoneForEntity } from "@/lib/zone-map";
 import { StationPanel } from "./workspace/StationPanel";
+import { useVenue } from "./venue/useVenue";
+import { useGarage } from "./garage/useGarage";
+import { garageLive, venueLive } from "@/lib/live-dashboard";
 import { TransportApp } from "@/components/transport/TransportApp";
 import { EcoleApp } from "@/components/ecole/EcoleApp";
 import { BureauApp } from "@/components/bureau/BureauApp";
@@ -66,6 +69,13 @@ function GeneratedRuntime({ projectId, spec, mode, role, perms = null, compact =
   const current = entities.find((e) => e.key === page);
   const ws = useMemo(() => effectiveWorkspace(spec), [spec]);
   const { prefs, loaded, save } = usePrefs(projectId, mode);
+  // Restaurant, hôtel, garage : UNE source de données pour le plan (3D et 2D) et le tableau de bord.
+  const venueKind = ws.enabled && (ws.layout === "restaurant" || ws.layout === "hotel") ? ws.layout : null;
+  const garageOn = ws.enabled && ws.layout === "garage";
+  const venue = useVenue(projectId, mode, role, venueKind);
+  const garage = useGarage(projectId, mode, role, garageOn);
+  const live = useMemo(() => (venueKind && venue.state ? venueLive(venueKind, venue.state.data) : garageOn && garage.state ? garageLive(garage.state.data) : null), [venueKind, garageOn, venue.state, garage.state]);
+  const liveLoading = Boolean((venueKind && venue.loading) || (garageOn && garage.loading));
 
   // Vue d'ouverture : l'espace de travail, sauf si l'utilisateur a choisi l'interface classique.
   const initial = useRef(false);
@@ -215,9 +225,9 @@ function GeneratedRuntime({ projectId, spec, mode, role, perms = null, compact =
           {current ? (
             <EntityView key={`${current.key}:${openRecord ?? ""}:${newKey === current.key ? "new" : ""}`} spec={spec} entity={current} role={role} data={data} notify={notify} openRecordId={openRecord} startNew={newKey === current.key} projectId={projectId} mode={mode} />
           ) : page === "__workspace" && ws.enabled ? (
-            <WorkspaceView projectId={projectId} spec={spec} ws={ws} mode={mode} role={role} readable={entities.map((e) => e.key)} records={data.records} loading={data.loading} reload={data.reload} prefs={prefs} savePrefs={save} onOpen={goPlan} onClassic={dataAllowed ? () => go("__dashboard") : undefined} perms={perms} command={wsCommand} />
+            <WorkspaceView garage={garage} venue={venue} projectId={projectId} spec={spec} ws={ws} mode={mode} role={role} readable={entities.map((e) => e.key)} records={data.records} loading={data.loading} reload={data.reload} prefs={prefs} savePrefs={save} onOpen={goPlan} onClassic={dataAllowed ? () => go("__dashboard") : undefined} perms={perms} command={wsCommand} />
           ) : (
-            <Dashboard2D spec={spec} readable={entities.map((e) => e.key)} records={Object.fromEntries(entities.map((e) => [e.key, rowsFor(e.key)]))} loading={data.loading} onOpen={(k, id) => goSmart(k, id)} onNew={(k) => (go(k), setNewKey(k))} canCreate={(k) => { const e = entities.find((x) => x.key === k); return Boolean(e && can(e, role, "create")); }} />
+            <Dashboard2D live={live} onZone={(zone) => { setWsCommand({ kind: "zone", zone, n: Date.now() }); go("__workspace"); }} spec={spec} readable={entities.map((e) => e.key)} records={Object.fromEntries(entities.map((e) => [e.key, rowsFor(e.key)]))} loading={data.loading || liveLoading} onOpen={(k, id) => goSmart(k, id)} onNew={(k) => (go(k), setNewKey(k))} canCreate={(k) => { const e = entities.find((x) => x.key === k); return Boolean(e && can(e, role, "create")); }} />
           )}
         </main>
         {panel && <StationPanel spec={spec} stations={ws.stations} target={panel} role={role} data={data} notify={notify} onClose={() => setPanel(null)} onSelect={setPanel} />}

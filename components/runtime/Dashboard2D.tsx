@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity as ActivityIcon, ArrowDownRight, ArrowUpRight, Plus, TrendingUp, Wallet } from "lucide-react";
+import { Activity as ActivityIcon, CalendarDays, ArrowDownRight, ArrowUpRight, Plus, TrendingUp, Wallet } from "lucide-react";
 import { useMemo } from "react";
 import { ago, monthTrend, recentActivity } from "@/lib/dashboard-stats";
 import { dashboardFor, sortWidgets } from "@/lib/auto-dashboard";
@@ -57,15 +57,16 @@ export function Dashboard2D({ spec, readable, records, loading, onOpen, onNew, c
           const e = spec.entities.find((x) => x.key === w.entity)!;
           const t = monthTrend(rows(w), { field: w.type === "sum" ? w.field : undefined });
           const color = PALETTE[i % PALETTE.length]!;
+          const hot = i === 2 || (nums.length < 3 && i === nums.length - 1);
           return (
-            <button key={`${w.label}-${i}`} onClick={() => onOpen(w.entity)} className="rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-sm transition hover:border-slate-300 hover:shadow sm:p-4" aria-label={w.label}>
+            <button key={`${w.label}-${i}`} onClick={() => onOpen(w.entity)} className={`rounded-2xl border p-3.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:p-4 ${hot ? "border-transparent text-white" : "border-slate-200 bg-white hover:border-slate-300"}`} style={hot ? { background: "var(--app-primary)" } : undefined} aria-label={w.label}>
               <div className="flex items-start justify-between gap-2">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-lg" style={{ background: `${color}1a`, color }}>{w.type === "sum" ? <Wallet className="h-5 w-5" aria-hidden /> : <span aria-hidden>{e.icon}</span>}</span>
-                {t.pct !== null && <span className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-semibold ${t.pct >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{t.pct >= 0 ? <ArrowUpRight className="h-3 w-3" aria-hidden /> : <ArrowDownRight className="h-3 w-3" aria-hidden />}{Math.abs(t.pct)}%</span>}
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-lg" style={hot ? { background: "rgba(255,255,255,0.2)", color: "#fff" } : { background: `${color}1a`, color }}>{w.type === "sum" ? <Wallet className="h-5 w-5" aria-hidden /> : <span aria-hidden>{e.icon}</span>}</span>
+                {t.pct !== null && <span className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-semibold ${hot ? "bg-white/20 text-white" : t.pct >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>{t.pct >= 0 ? <ArrowUpRight className="h-3 w-3" aria-hidden /> : <ArrowDownRight className="h-3 w-3" aria-hidden />}{Math.abs(t.pct)}%</span>}
               </div>
-              <p className="mt-3 truncate text-xl font-bold text-slate-900 sm:text-2xl">{r.unit ? compact(r.value) : fmt(r.value)}{r.unit && <span className="ml-1 text-xs font-medium text-slate-500">{r.unit}</span>}</p>
-              <p className="mt-0.5 line-clamp-2 text-xs text-slate-500 sm:text-sm">{w.label}</p>
-              {t.current > 0 && <p className="mt-1 text-[11px] text-slate-400">{w.type === "sum" ? `${fmt(t.current, r.unit)} ce mois-ci` : `+${t.current} ce mois-ci`}</p>}
+              <p className={`mt-3 truncate text-xl font-bold sm:text-2xl ${hot ? "text-white" : "text-slate-900"}`}>{r.unit ? compact(r.value) : fmt(r.value)}{r.unit && <span className={`ml-1 text-xs font-medium ${hot ? "text-white/80" : "text-slate-500"}`}>{r.unit}</span>}</p>
+              <p className={`mt-0.5 line-clamp-2 text-xs sm:text-sm ${hot ? "text-white/85" : "text-slate-500"}`}>{w.label}</p>
+              {t.current > 0 && <p className={`mt-1 text-[11px] ${hot ? "text-white/70" : "text-slate-400"}`}>{w.type === "sum" ? `${fmt(t.current, r.unit)} ce mois-ci` : `+${t.current} ce mois-ci`}</p>}
             </button>
           );
         })}
@@ -76,9 +77,9 @@ export function Dashboard2D({ spec, readable, records, loading, onOpen, onNew, c
           {monthly[0] && <ChartCard className="lg:col-span-2" title={monthly[0].label}><AreaChart spec={spec} w={monthly[0]} rows={rows(monthly[0])} color={PALETTE[0]!} /></ChartCard>}
           {breaks[0] && <ChartCard title={breaks[0].label}><Donut spec={spec} w={breaks[0]} rows={rows(breaks[0])} /></ChartCard>}
           {monthly[1] && <ChartCard className="lg:col-span-2" title={monthly[1].label}><AreaChart spec={spec} w={monthly[1]} rows={rows(monthly[1])} color={PALETTE[1]!} /></ChartCard>}
-          {breaks[1] && <ChartCard title={breaks[1].label}><Donut spec={spec} w={breaks[1]} rows={rows(breaks[1])} /></ChartCard>}
+          {breaks[1] && <ChartCard title={breaks[1].label}><Bars spec={spec} w={breaks[1]} rows={rows(breaks[1])} /></ChartCard>}
           {monthly.slice(2).map((w, i) => <ChartCard key={w.label} className="lg:col-span-2" title={w.label}><AreaChart spec={spec} w={w} rows={rows(w)} color={PALETTE[(i + 2) % PALETTE.length]!} /></ChartCard>)}
-          {breaks.slice(2).map((w) => <ChartCard key={w.label} title={w.label}><Donut spec={spec} w={w} rows={rows(w)} /></ChartCard>)}
+          {breaks.slice(2).map((w, i) => <ChartCard key={w.label} title={w.label}>{i % 2 ? <Bars spec={spec} w={w} rows={rows(w)} /> : <Donut spec={spec} w={w} rows={rows(w)} />}</ChartCard>)}
         </div>
       )}
 
@@ -99,6 +100,7 @@ export function Dashboard2D({ spec, readable, records, loading, onOpen, onNew, c
           )}
         </ChartCard>
         <div className="space-y-4">
+          <WeekCard records={records} readable={readable} />
           {lists.slice(0, 2).map((w) => {
             const r = computeWidget(spec, w, rows(w));
             if (r.kind !== "list") return null;
@@ -132,24 +134,77 @@ function AreaChart({ spec, w, rows, color }: { spec: AppSpec; w: Widget; rows: R
   if (r.kind !== "series" || r.points.length === 0) return <p className="py-6 text-sm text-slate-600">Pas encore de données.</p>;
   const pts = r.points;
   const max = Math.max(...pts.map((p) => p.value), 1);
-  const W = 320, H = 130, pad = 8;
-  const x = (i: number) => (pts.length === 1 ? W / 2 : pad + (i * (W - pad * 2)) / (pts.length - 1));
-  const y = (v: number) => H - pad - (v / max) * (H - pad * 2 - 6);
-  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ");
-  const area = `${line} L${x(pts.length - 1).toFixed(1)},${H - pad} L${x(0).toFixed(1)},${H - pad} Z`;
+  const W = 340, H = 150, padL = 34, padR = 10, padT = 22, padB = 8;
+  const x = (i: number) => (pts.length === 1 ? (padL + W - padR) / 2 : padL + (i * (W - padL - padR)) / (pts.length - 1));
+  const y = (v: number) => H - padB - (v / max) * (H - padT - padB);
+  // Courbe lissée (Catmull-Rom convertie en courbes de Bézier)
+  const P = pts.map((p, i) => [x(i), y(p.value)] as const);
+  let line = `M${P[0]![0].toFixed(1)},${P[0]![1].toFixed(1)}`;
+  for (let i = 0; i < P.length - 1; i++) {
+    const p0 = P[i - 1] ?? P[i]!, p1 = P[i]!, p2 = P[i + 1]!, p3 = P[i + 2] ?? p2;
+    line += ` C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)},${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)},${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  const area = `${line} L${x(pts.length - 1).toFixed(1)},${H - padB} L${x(0).toFixed(1)},${H - padB} Z`;
   const gid = `g${Math.abs([...w.label].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)) % 100000}`;
+  const peak = pts.reduce((bi, p, i) => (p.value > pts[bi]!.value ? i : bi), 0);
+  const label = compact(pts[peak]!.value);
+  const bw = Math.max(34, label.length * 7 + 14);
+  const bx = Math.min(Math.max(x(peak) - bw / 2, padL), W - padR - bw);
   return (
     <div>
-      <div className="flex items-end justify-between text-xs text-slate-500"><span>Maximum : <b className="text-slate-800">{fmt(max, r.unit)}</b></span><span>{pts.length} mois</span></div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 h-40 w-full" role="img" aria-label={`${w.label} : ${pts.map((p) => `${monthLabel(p.label)} ${fmt(p.value, r.unit)}`).join(", ")}`}>
-        <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity="0.28" /><stop offset="100%" stopColor={color} stopOpacity="0" /></linearGradient></defs>
-        {[0.25, 0.5, 0.75].map((f) => <line key={f} x1={pad} x2={W - pad} y1={H - pad - f * (H - pad * 2 - 6)} y2={H - pad - f * (H - pad * 2 - 6)} stroke="#e2e8f0" strokeDasharray="3 4" />)}
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-44 w-full" role="img" aria-label={`${w.label} : ${pts.map((p) => `${monthLabel(p.label)} ${fmt(p.value, r.unit)}`).join(", ")}`}>
+        <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity="0.4" /><stop offset="100%" stopColor={color} stopOpacity="0" /></linearGradient></defs>
+        {[0, 0.5, 1].map((f) => <g key={f}><line x1={padL} x2={W - padR} y1={H - padB - f * (H - padT - padB)} y2={H - padB - f * (H - padT - padB)} stroke="#e2e8f0" strokeDasharray={f ? "3 4" : undefined} /><text x={padL - 6} y={H - padB - f * (H - padT - padB) + 3} textAnchor="end" className="fill-slate-400 text-[9px]">{compact(Math.round(max * f))}</text></g>)}
         {pts.length > 1 && <path d={area} fill={`url(#${gid})`} />}
         {pts.length > 1 && <path d={line} fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />}
-        {pts.map((p, i) => <circle key={p.label} cx={x(i)} cy={y(p.value)} r="3.5" fill="#fff" stroke={color} strokeWidth="2"><title>{`${monthLabel(p.label)} : ${fmt(p.value, r.unit)}`}</title></circle>)}
+        {pts.map((p, i) => <circle key={p.label} cx={x(i)} cy={y(p.value)} r={i === peak ? 4.5 : 3} fill={i === peak ? color : "#fff"} stroke={color} strokeWidth="2"><title>{`${monthLabel(p.label)} : ${fmt(p.value, r.unit)}`}</title></circle>)}
+        <g><rect x={bx} y={Math.max(1, y(pts[peak]!.value) - 22)} width={bw} height="16" rx="8" fill={color} /><text x={bx + bw / 2} y={Math.max(1, y(pts[peak]!.value) - 22) + 11.5} textAnchor="middle" className="fill-white text-[10px] font-semibold">{label}</text></g>
       </svg>
-      <div className="mt-1 flex justify-between text-[10px] text-slate-500">{pts.map((p) => <span key={p.label}>{monthLabel(p.label)}</span>)}</div>
+      <div className="flex justify-between pl-8 pr-2 text-[10px] text-slate-500">{pts.map((p) => <span key={p.label}>{monthLabel(p.label)}</span>)}</div>
     </div>
+  );
+}
+
+/** Répartition en barres de progression avec pourcentage. */
+function Bars({ spec, w, rows }: { spec: AppSpec; w: Widget; rows: Row[] }) {
+  const r = computeWidget(spec, w, rows);
+  if (r.kind !== "series" || r.points.length === 0) return <p className="py-6 text-sm text-slate-600">Pas encore de données.</p>;
+  const pts = r.points.slice(0, 6);
+  const total = pts.reduce((a, p) => a + p.value, 0) || 1;
+  return (
+    <ul className="space-y-3.5">
+      {pts.map((p, i) => { const pct = Math.round((p.value / total) * 100); return (
+        <li key={p.label}>
+          <div className="flex items-center justify-between gap-2 text-xs"><span className="min-w-0 truncate text-slate-700">{p.label}</span><span className="shrink-0 font-semibold text-slate-900">{pct}%</span></div>
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${p.label} : ${pct}%`}><div className="h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, background: PALETTE[i % PALETTE.length] }} /></div>
+        </li>
+      ); })}
+    </ul>
+  );
+}
+
+/** Semaine en cours : nombre de fiches créées chaque jour (données réelles), aujourd'hui en couleur. */
+function WeekCard({ records, readable }: { records: Record<string, Row[]>; readable: string[] }) {
+  const now = new Date();
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  const days = Array.from({ length: 7 }, (_, i) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i));
+  const key = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  const counts = new Map<string, number>();
+  for (const e of readable) for (const r of records[e] ?? []) { const d = new Date(r.created_at); if (!Number.isNaN(d.getTime())) counts.set(key(d), (counts.get(key(d)) ?? 0) + 1); }
+  const month = now.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  return (
+    <ChartCard title={month.charAt(0).toUpperCase() + month.slice(1)} icon={<CalendarDays className="h-4 w-4" aria-hidden />}>
+      <div className="grid grid-cols-7 gap-0.5 text-center">
+        {days.map((d) => { const n = counts.get(key(d)) ?? 0; const today = key(d) === key(now); return (
+          <div key={key(d)} className="flex flex-col items-center gap-1" title={`${n} fiche${n > 1 ? "s" : ""} créée${n > 1 ? "s" : ""}`}>
+            <span className="text-[10px] font-medium uppercase text-slate-500" aria-label={d.toLocaleDateString("fr-FR", { weekday: "long" })}>{d.toLocaleDateString("fr-FR", { weekday: "narrow" })}</span>
+            <span className={`grid h-7 w-7 place-items-center rounded-full text-xs font-semibold ${today ? "text-white" : "text-slate-800"}`} style={today ? { background: "var(--app-primary)" } : undefined}>{d.getDate()}</span>
+            <span className={`text-[10px] ${n ? "font-semibold text-slate-700" : "text-slate-300"}`}>{n || "·"}</span>
+          </div>
+        ); })}
+      </div>
+      <p className="mt-2 text-[11px] text-slate-400">Fiches créées par jour</p>
+    </ChartCard>
   );
 }
 
@@ -167,6 +222,7 @@ function Donut({ spec, w, rows }: { spec: AppSpec; w: Widget; rows: Row[] }) {
         <circle cx="60" cy="60" r={R} fill="none" stroke="#f1f5f9" strokeWidth="16" />
         {pts.map((p, i) => { const len = (p.value / total) * C; const el = <circle key={p.label} cx="60" cy="60" r={R} fill="none" stroke={PALETTE[i % PALETTE.length]} strokeWidth="16" strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-acc}><title>{`${p.label} : ${p.value}`}</title></circle>; acc += len; return el; })}
         <text x="60" y="64" textAnchor="middle" transform="rotate(90 60 60)" className="fill-slate-900 text-[18px] font-bold">{total}</text>
+        <text x="60" y="48" textAnchor="middle" transform="rotate(90 60 60)" className="fill-slate-400 text-[8px]">Total</text>
       </svg>
       <ul className="w-full min-w-0 space-y-1.5 text-sm">
         {pts.map((p, i) => <li key={p.label} className="flex items-center gap-2"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: PALETTE[i % PALETTE.length] }} /><span className="min-w-0 flex-1 truncate text-slate-700">{p.label}</span><span className="font-medium text-slate-900">{p.value}</span><span className="w-9 text-right text-xs text-slate-400">{Math.round((p.value / total) * 100)}%</span></li>)}

@@ -1,6 +1,5 @@
 "use client";
 
-import { MiniPlayEntry } from "./MiniPlayEntry";
 import { ChevronLeft, FlaskConical, Minus, Plus, QrCode, ShoppingBag, Utensils, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -129,7 +128,6 @@ export function PublicMenu({ slug, tableToken, menuToken, demo }: { slug: string
         <h1 className="mt-3 text-xl font-bold">Session du menu terminée</h1>
         <p className="mt-2 text-sm text-slate-600">Pour commander à nouveau, scannez une nouvelle fois le QR code de votre table.</p>
         <p className="mt-2 text-xs text-slate-500">Votre commande et son suivi ne sont pas concernés : utilisez votre lien de suivi.</p>
-        <div className="mt-4 text-left"><MiniPlayEntry slug={slug} demo={demo} /></div>
       </Screen>
     );
   if (error) return <Screen primary={primary}><h1 className="text-lg font-bold">Menu indisponible</h1><p className="mt-2 text-sm text-slate-600">{error}</p></Screen>;
@@ -173,7 +171,6 @@ export function PublicMenu({ slug, tableToken, menuToken, demo }: { slug: string
           {menu.restaurant.welcome && <p className={`mx-auto mt-2 max-w-2xl text-sm ${style.cover ? "text-white/90" : "m-muted"}`}>{menu.restaurant.welcome}</p>}
         </div>
       </header>
-      {menu.ordering && <MiniPlayEntry slug={slug} demo={menu.demo} />}
       <nav className="m-surface sticky top-0 z-20 overflow-x-auto border-b m-border px-3 py-2 backdrop-blur" aria-label="Catégories">
         <div className="mx-auto flex max-w-2xl gap-1.5">
           {cats.map((c) => (

@@ -43,7 +43,7 @@ export function MiniPlayHost({ slug, token, demo }: { slug: string; token: strin
       if (t === "miniplay:close") router.push(`/r/${slug}${demo ? "?demo=1" : ""}`);
     };
     window.addEventListener("message", onMsg);
-    const t = setInterval(() => { if (document.visibilityState === "visible" && ready.current) void poll(); }, 6000);
+    const t = setInterval(() => { if (document.visibilityState === "visible" && ready.current) void poll(); }, 4000);
     const wake = () => document.visibilityState === "visible" && ready.current && void poll();
     document.addEventListener("visibilitychange", wake);
     return () => { window.removeEventListener("message", onMsg); clearInterval(t); document.removeEventListener("visibilitychange", wake); };

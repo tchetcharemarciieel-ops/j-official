@@ -29,3 +29,37 @@ export function zoneForEntity(layout: ZoneLayout, e: { key: string; label?: stri
   if (is(/vente|caisse|paiement|encaiss|facture/)) return "caisse";
   return "bureau";
 }
+
+/**
+ * Entrée du menu → vrai module du plan (zone + fonction) : « Commandes » ouvre les commandes (y compris celles
+ * passées en ligne), « Ventes » le rapport de caisse, « Employés » le personnel, etc. Les données sont celles du plan,
+ * pas un tableau à part.
+ */
+export type ModuleTarget = { zone: string; option?: string };
+export function moduleForEntity(layout: ZoneLayout, e: { key: string; label?: string; labelPlural?: string }): ModuleTarget {
+  const t = norm(`${e.key} ${e.label ?? ""} ${e.labelPlural ?? ""}`);
+  const is = (re: RegExp) => re.test(t);
+  if (layout === "restaurant") {
+    if (is(/boisson|menu|plat|carte/)) return { zone: "caisse", option: "carte" };
+    if (is(/ingredient|stock|produit|inventaire|marchandise|article/)) return { zone: "stock", option: "produits" };
+    if (is(/commande/)) return { zone: "caisse", option: "commandes" };
+    if (is(/facture|recu/)) return { zone: "caisse", option: "factures" };
+    if (is(/vente|caisse|paiement|encaiss|recette/)) return { zone: "caisse", option: "rapport" };
+    if (is(/depense|charge|achat/)) return { zone: "bureau", option: "finances" };
+    if (is(/employe|personnel|equipe|staff/)) return { zone: "bureau", option: "personnel" };
+    if (is(/reservation|table|client/)) return { zone: "salle", option: "reservations" };
+  }
+  if (layout === "hotel") {
+    if (is(/reservation|sejour|arrivee/)) return { zone: "reception", option: "reservations" };
+    if (is(/chambre|logement|menage/)) return { zone: "chambres" };
+    if (is(/client|hote/)) return { zone: "reception", option: "clients" };
+    if (is(/boisson|menu|plat|carte/)) return { zone: "restaurant", option: "carte" };
+    if (is(/commande/)) return { zone: "restaurant", option: "commandes" };
+    if (is(/ingredient|stock|produit|inventaire|marchandise|article/)) return { zone: "cuisine", option: "stock" };
+    if (is(/facture|recu|paiement/)) return { zone: "reception", option: "paiements" };
+    if (is(/vente|caisse|recette/)) return { zone: "restaurant", option: "caisse" };
+    if (is(/depense|charge|achat/)) return { zone: "bureau", option: "finances" };
+    if (is(/employe|personnel|equipe|staff/)) return { zone: "bureau", option: "personnel" };
+  }
+  return { zone: zoneForEntity(layout, e) };
+}

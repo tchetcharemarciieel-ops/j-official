@@ -149,7 +149,9 @@ export function zoneOptions(kind: VenueKind, zone: VenueZone, roomService: boole
       case "caisse":
         return [
           { id: "carte", icon: UtensilsCrossed, title: "Menu", description: "Plats et boissons : ajouter, modifier, prix, photos, disponibilité", render: () => <MenuView />, hint: (d) => { const k = (d.menu as Doc<{ active: boolean }>[]).filter((m) => m.data.active).length; return k ? { text: n(k, "article") } : { text: "Carte vide", tone: "alert" }; } },
+          { id: "commandes", icon: ShoppingBag, title: "Commandes", description: "Toutes les commandes (en salle, à emporter et en ligne) : suivi, paiement, envoi en cuisine", render: () => <AllOrders /> },
           { id: "rapport", icon: BarChart3, title: "Rapport de caisse", description: "Ventes du jour, commandes, montants encaissés, historique", render: () => <CashReport /> },
+          { id: "factures", icon: FileText, title: "Reçus et factures", description: "Faire la facture ou le reçu d'une commande, imprimer ou enregistrer", render: () => <ReceiptsView /> },
           ...onlineOptions(),
         ];
       case "bureau":
@@ -251,6 +253,17 @@ function HotelHall() {
       {tab === "tables" && <TablesView zone="restaurant" />}
       {tab === "capacite" && <CapacityView zone="restaurant" />}
       {tab === "reservations" && <BookingsView zone="restaurant" />}
+    </div>
+  );
+}
+
+/** Toutes les commandes du restaurant (caisse, salle et commandes en ligne), avec paiement et envoi en cuisine. */
+function AllOrders() {
+  const [pay, setPay] = useState<string | null>(null);
+  return (
+    <div className="space-y-3">
+      <OrdersList onPay={setPay} kitchenActions title="Commandes" />
+      {pay && <PaymentForm target="order" targetId={pay} onClose={() => setPay(null)} />}
     </div>
   );
 }

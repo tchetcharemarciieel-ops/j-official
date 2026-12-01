@@ -185,3 +185,40 @@ export function garageLive(d: G.GarageData, now = new Date()): LiveDash {
     empty: jobs.length + (d.payment as unknown[]).length + clients.length === 0,
   };
 }
+
+/** Nombre de fiches réelles derrière une entrée du menu (même source que le plan), ou null si non applicable. */
+export function moduleCount(target: { zone: string; option?: string }, d: V.VenueData, memberCount: number): number | null {
+  const key = `${target.zone}/${target.option ?? ""}`;
+  const n = (x: unknown[]) => x.length;
+  switch (key) {
+    case "caisse/carte":
+    case "restaurant/carte":
+      return n((d.menu as VDoc<V.MenuItem>[]).filter((m) => m.data.active));
+    case "stock/produits":
+    case "cuisine/stock":
+      return n((d.item as VDoc<V.Item>[]).filter((i) => i.data.active));
+    case "caisse/commandes":
+    case "restaurant/commandes":
+      return n((d.order as VDoc<V.Order>[]).filter((o) => o.data.status !== "annulee"));
+    case "caisse/factures":
+      return n((d.order as VDoc<V.Order>[]).filter((o) => o.data.receipt_no));
+    case "caisse/rapport":
+    case "restaurant/caisse":
+    case "reception/paiements":
+      return n((d.payment as VDoc<V.Payment>[]).filter((p) => p.data.status === "confirme"));
+    case "bureau/finances":
+      return n((d.expense as VDoc<V.Expense>[]).filter((e) => !e.data.deleted));
+    case "bureau/personnel":
+      return memberCount;
+    case "salle/reservations":
+      return n((d.booking as VDoc<V.Booking>[]).filter((b) => V.BOOKING_ACTIVE.includes(b.data.status)));
+    case "reception/reservations":
+      return n((d.stay as VDoc<V.Stay>[]).filter((s) => V.STAY_ACTIVE.includes(s.data.status)));
+    case "chambres/":
+      return n(d.room);
+    case "reception/clients":
+      return n(d.guest);
+    default:
+      return null;
+  }
+}

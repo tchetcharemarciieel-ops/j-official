@@ -75,7 +75,7 @@ type Props = {
   /** Absent : interface classique non autorisée pour ce poste. */
   onClassic?: () => void;
   /** Ordre venu de la barre du bas (téléphone) : ouvrir « Configurer le plan ». */
-  command?: { kind: "configure"; n: number } | { kind: "zone"; zone: string; n: number } | null;
+  command?: { kind: "configure"; n: number } | { kind: "zone"; zone: string; option?: string; n: number } | null;
   /** Permissions du poste (null = sans restriction). */
   perms?: string[] | null;
   /** Données du garage et du restaurant/hôtel : une seule instance, partagée avec le tableau de bord. */
@@ -105,6 +105,8 @@ export function WorkspaceView({ projectId, spec, ws, mode, role, readable, recor
   const vZones = useMemo(() => (venueKind ? activeZones(vSettings).filter((z) => zoneAllowed(z, myPerms)) : []), [venueKind, vSettings, myPerms]);
   const [vZone, setVZone] = useState<VenueZone | null>(null);
   const [vRoom, setVRoom] = useState<string | null>(null);
+  // Fonction à ouvrir directement dans la zone (depuis le menu : Commandes, Ventes, Employés…).
+  const [vRequest, setVRequest] = useState<{ option: string; n: number } | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
   const needsSetup = Boolean(venueKind && venue.state && (!vSettings.answered || (venueKind === "hotel" && vSettings.photos_step === null)));
   // « Configurer » touché dans la barre du bas : ouvre le réglage du plan (si le rôle le permet).
@@ -120,7 +122,7 @@ export function WorkspaceView({ projectId, spec, ws, mode, role, readable, recor
       } else if (venueKind && venue.state && !needsSetup) {
         handled.current = command.n;
         const z = (vZones as string[]).includes(command.zone) ? command.zone : vZones.includes("bureau") ? "bureau" : (vZones[0] ?? null);
-        if (z) openZone(z as VenueZone);
+        if (z) { openZone(z as VenueZone); setVRequest(command.option ? { option: command.option, n: command.n } : null); }
       }
       return;
     }
@@ -146,6 +148,7 @@ export function WorkspaceView({ projectId, spec, ws, mode, role, readable, recor
         setVZone(null);
       } else setVZone(z);
       setVRoom(null);
+      setVRequest(null);
     },
     [venueKind, kdsAllowed],
   );
@@ -273,7 +276,7 @@ export function WorkspaceView({ projectId, spec, ws, mode, role, readable, recor
           onEdit={venueKind && venue.state && VENUE_LEVEL[venue.state.role] >= 2 && has(myPerms, "parametres") ? () => (setSetupOpen(true), setVZone(null)) : undefined}
         />
       )}
-      {venueKind && vZone && !setupOpen && !needsSetup && <VenuePanel kind={venueKind} zones={vZones} zone={vZone} onZone={openZone} onClose={() => (setVZone(null), setVRoom(null))} api={venue} projectId={projectId} mode={mode} appName={title} notify={notify} roomId={vRoom} onRoom={setVRoom} request={null} onKds={kdsAllowed ? () => (setKdsOpen(true), setVZone(null)) : undefined} perms={myPerms} />}
+      {venueKind && vZone && !setupOpen && !needsSetup && <VenuePanel kind={venueKind} zones={vZones} zone={vZone} onZone={openZone} onClose={() => (setVZone(null), setVRoom(null), setVRequest(null))} api={venue} projectId={projectId} mode={mode} appName={title} notify={notify} roomId={vRoom} onRoom={setVRoom} request={vRequest} onKds={kdsAllowed ? () => (setKdsOpen(true), setVZone(null)) : undefined} perms={myPerms} />}
       {venueKind && kdsOpen && venue.state && <KdsModule api={venue} kind={venueKind} mode={mode} projectId={projectId} appName={title} notify={notify} onClose={() => setKdsOpen(false)} />}
       {garageMode && zone && zoneAllowed(zone, myPerms) && <GaragePanel perms={myPerms} zone={zone} onZone={setZone} onClose={() => setZone(null)} api={garage} projectId={projectId} mode={mode} appName={title} notify={notify} jobRequest={jobRequest} />}
     </div>

@@ -114,3 +114,34 @@ describe("données des graphiques interactifs", () => {
     expect(addBuckets("2026-10-26", "semaine", -1)).toBe("2026-10-19");
   });
 });
+
+import { moduleForEntity } from "@/lib/zone-map";
+import { moduleCount } from "@/lib/live-dashboard";
+
+describe("menu relié aux modules du plan", () => {
+  const e = (labelPlural: string) => ({ key: labelPlural.toLowerCase(), labelPlural });
+  it("chaque entrée du restaurant ouvre le bon module", () => {
+    const m = (l: string) => moduleForEntity("restaurant", e(l));
+    expect(m("Commandes")).toEqual({ zone: "caisse", option: "commandes" });
+    expect(m("Ingrédients et boissons")).toEqual({ zone: "caisse", option: "carte" });
+    expect(m("Employés")).toEqual({ zone: "bureau", option: "personnel" });
+    expect(m("Ventes")).toEqual({ zone: "caisse", option: "rapport" });
+    expect(m("Dépenses")).toEqual({ zone: "bureau", option: "finances" });
+    expect(m("Factures")).toEqual({ zone: "caisse", option: "factures" });
+  });
+  it("hôtel : réservations, chambres, clients", () => {
+    const m = (l: string) => moduleForEntity("hotel", e(l));
+    expect(m("Réservations")).toEqual({ zone: "reception", option: "reservations" });
+    expect(m("Chambres")).toEqual({ zone: "chambres" });
+    expect(m("Clients")).toEqual({ zone: "reception", option: "clients" });
+  });
+  it("les compteurs du menu viennent des vraies fiches du plan (commandes en ligne comprises)", async () => {
+    const { store, run } = venue("restaurant");
+    const dish = await run("menu.save", { name: "Riz sauce", category: "plat", price: 2500, portions: 1, recipe: [] });
+    expect(moduleCount({ zone: "caisse", option: "commandes" }, store.data, 1)).toBe(0);
+    await run("order.create", { source: "caisse", lines: [{ menu_id: dish.id, qty: 1 }], idem: k() });
+    expect(moduleCount({ zone: "caisse", option: "commandes" }, store.data, 1)).toBe(1);
+    expect(moduleCount({ zone: "caisse", option: "carte" }, store.data, 1)).toBe(1);
+    expect(moduleCount({ zone: "bureau", option: "personnel" }, store.data, 3)).toBe(3);
+  });
+});

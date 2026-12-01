@@ -19,11 +19,11 @@ import { groupEntities } from "@/lib/ui-profile";
 import { Dashboard2D } from "./Dashboard2D";
 import { SlidingNotch, SlidingPill, useSlidingIndicator } from "@/components/ui/SlidingIndicator";
 import { ShopApp } from "@/components/shop/ShopApp";
-import { zoneForEntity } from "@/lib/zone-map";
+import { moduleForEntity } from "@/lib/zone-map";
 import { StationPanel } from "./workspace/StationPanel";
 import { useVenue } from "./venue/useVenue";
 import { useGarage } from "./garage/useGarage";
-import { garageLive, venueLive } from "@/lib/live-dashboard";
+import { garageLive, moduleCount, venueLive } from "@/lib/live-dashboard";
 import { TransportApp } from "@/components/transport/TransportApp";
 import { EcoleApp } from "@/components/ecole/EcoleApp";
 import { BureauApp } from "@/components/bureau/BureauApp";
@@ -110,10 +110,17 @@ function GeneratedRuntime({ projectId, spec, mode, role, perms = null, compact =
     if (!zoneLayout && ws.enabled && !recordId && entities.some((x) => x.key === target)) return setPanel(target);
     goSmart(target, recordId);
   };
+  // Menu : « Commandes », « Ventes », « Employés »… ouvrent le vrai module du plan (mêmes données), pas un tableau à part.
+  const goModule = (e: { key: string; label?: string; labelPlural?: string }) => {
+    if (!zoneLayout) return go(e.key);
+    const t = moduleForEntity(zoneLayout, e);
+    setWsCommand({ kind: "zone", zone: t.zone, option: t.option, n: Date.now() });
+    go("__workspace");
+  };
   const goSmart = (target: string, recordId?: string) => {
     const e = entities.find((x) => x.key === target);
     if (zoneLayout && e && !recordId) {
-      setWsCommand({ kind: "zone", zone: zoneForEntity(zoneLayout, e), n: Date.now() });
+      { const t = moduleForEntity(zoneLayout, e); setWsCommand({ kind: "zone", zone: t.zone, option: t.option, n: Date.now() }); }
       go("__workspace");
       return;
     }
@@ -135,7 +142,7 @@ function GeneratedRuntime({ projectId, spec, mode, role, perms = null, compact =
         <div key={g.title || gi} className={g.title ? "pt-2" : ""}>
           {g.title && <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{g.title}</p>}
           {g.entities.map((e) => (
-            <NavItem key={e.key} id={e.key} active={page === e.key} onClick={() => go(e.key)} icon={Table2} emoji={e.icon} label={e.labelPlural} count={data.records[e.key]?.length} />
+            <NavItem key={e.key} id={e.key} active={page === e.key} onClick={() => (zoneLayout ? goModule(e) : go(e.key))} icon={Table2} emoji={e.icon} label={e.labelPlural} count={zoneLayout && venueKind && venue.state ? (moduleCount(moduleForEntity(zoneLayout, e), venue.state.data, venue.state.members.length) ?? undefined) : zoneLayout ? undefined : data.records[e.key]?.length} />
           ))}
         </div>
       ))}
@@ -151,7 +158,7 @@ function GeneratedRuntime({ projectId, spec, mode, role, perms = null, compact =
   // Barre du bas sur téléphone. Avec un espace de travail (plan) : Espace, Plan 2D, Configurer le
   // plan et Menu (les tableaux restent dans « Menu »). Sinon : accès direct aux premiers modules.
   const canConfigure = (role === "owner" || role === "admin" || role === "manager") && (perms === null || perms.includes("parametres"));
-  const [wsCommand, setWsCommand] = useState<{ kind: "configure"; n: number } | { kind: "zone"; zone: string; n: number } | null>(null);
+  const [wsCommand, setWsCommand] = useState<{ kind: "configure"; n: number } | { kind: "zone"; zone: string; option?: string; n: number } | null>(null);
   const tabs: { id: string; label: string; icon: LucideIcon }[] = ws.enabled
     ? [{ id: "__workspace", label: "Espace", icon: Building2 }, { id: "__plan2d", label: "Plan 2D", icon: MapIcon }, ...(dataAllowed ? [{ id: "__dashboard", label: "Tableau", icon: LayoutDashboard }] : []), ...(canConfigure ? [{ id: "__configure", label: "Configurer", icon: Settings2 }] : [])]
     : [...(dataAllowed ? [{ id: "__dashboard", label: "Accueil", icon: LayoutDashboard }] : []), ...entities.map((e) => ({ id: e.key, label: e.labelPlural, icon: Table2 }))].slice(0, 4);

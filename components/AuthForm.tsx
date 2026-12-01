@@ -111,7 +111,7 @@ export function AuthForm({ mode, onboarding, onSignedUp }: { mode: "login" | "si
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
           <p className="font-semibold text-slate-900">Vérifiez votre adresse e-mail</p>
           <p className="mt-1">
-            Si un compte existe pour <strong>{resetEmail}</strong>, un e-mail avec un code vient d&apos;être envoyé. Saisissez ce code ci-dessous, puis choisissez votre nouveau mot de passe.
+            Si un compte existe pour <strong>{resetEmail}</strong>, un e-mail vient d&apos;être envoyé. Si l&apos;e-mail contient un code, saisissez-le ci-dessous puis choisissez votre nouveau mot de passe. S&apos;il contient seulement un lien (« Reset password »), touchez ce lien dans le même navigateur : il ouvre directement la page du nouveau mot de passe.
           </p>
           <p className="mt-2 text-xs text-slate-500">Pensez à regarder dans les courriers indésirables (spam).</p>
         </div>

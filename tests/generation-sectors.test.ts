@@ -3,7 +3,7 @@ import { autoFix, runChecks } from "@/lib/checks";
 import { dashboardFor, sortWidgets } from "@/lib/auto-dashboard";
 import { composeSpec, diagnoseWithRules } from "@/lib/generator";
 import { computeWidget } from "@/lib/stats";
-import { effectiveWorkspace, PLAN_LAYOUTS, layoutForSector } from "@/lib/workspace";
+import { effectiveWorkspace } from "@/lib/workspace";
 
 const CASES: [string, string][] = [
   ["restaurant", "Je veux gérer les commandes, la cuisine, la caisse et les dépenses de mon restaurant."],
@@ -17,8 +17,8 @@ const CASES: [string, string][] = [
 
 describe("génération 2D sur plusieurs secteurs", () => {
   const specs = CASES.map(([name, problem]) => ({ name, spec: composeSpec(diagnoseWithRules({ problem })) }));
-  it.each(specs.map((s) => [s.name, s.spec] as const))("%s : interface 2D complète, plan 3D/2D seulement restaurant/garage/hôtel, tests réussis", (_name, spec) => {
-    const plan = PLAN_LAYOUTS.includes(layoutForSector(spec.sector));
+  it.each(specs.map((s) => [s.name, s.spec] as const))("%s : interface 2D complète, plan 3D/2D pour chaque secteur, tests réussis", (_name, spec) => {
+    const plan = true;
     expect(spec.workspace?.enabled).toBe(plan);
     expect(effectiveWorkspace(spec).enabled).toBe(plan);
     expect((spec.workspace?.stations.length ?? 0) > 0).toBe(plan);

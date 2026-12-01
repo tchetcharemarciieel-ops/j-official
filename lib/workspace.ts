@@ -162,9 +162,9 @@ export function sanitizeWorkspace(input: unknown, spec: Pick<AppSpec, "sector" |
 export const PLAN_LAYOUTS: WorkspaceLayout[] = ["restaurant", "garage", "hotel"];
 
 export function effectiveWorkspace(spec: AppSpec): Workspace {
-  // Logiciels générés sans plan (désactivé, aucun poste) pour ces métiers : le plan est rétabli.
+  // Chaque logiciel généré a un espace de travail : un plan désactivé sans aucun poste (ancienne génération) est rétabli.
   const w = spec.workspace;
-  if (w && !w.enabled && w.stations.length === 0 && !spec.module && PLAN_LAYOUTS.includes(layoutForSector(spec.sector))) return buildWorkspace(spec);
+  if (w && !w.enabled && w.stations.length === 0 && !spec.module) return buildWorkspace(spec);
   return w ? sanitizeWorkspace(w, spec) : buildWorkspace(spec);
 }
 

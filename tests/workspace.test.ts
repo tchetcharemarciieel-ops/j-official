@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TEMPLATES } from "@/lib/templates";
 import { appSpecSchema, type AppSpec } from "@/lib/spec";
-import { assignCrew, buildWorkspace, effectiveWorkspace, layoutForSector, PLAN_LAYOUTS, placeStations, recentActivity, sanitizeWorkspace, stationStats } from "@/lib/workspace";
+import { assignCrew, buildWorkspace, effectiveWorkspace, layoutForSector, placeStations, recentActivity, sanitizeWorkspace, stationStats } from "@/lib/workspace";
 import { autoFix, runChecks } from "@/lib/checks";
 import type { Row } from "@/lib/stats";
 
@@ -12,10 +12,10 @@ const spec = (id: string): AppSpec => {
 };
 
 describe("espace de travail 3D", () => {
-  it("plan 3D/2D pour restaurant, garage et hôtel ; interface 2D pour les autres", () => {
+  it("chaque logiciel généré a un espace de travail (plan 3D/2D)", () => {
     for (const t of TEMPLATES) {
       const w = t.build().workspace;
-      const plan = PLAN_LAYOUTS.includes(layoutForSector(t.build().sector));
+      const plan = true;
       expect(w?.enabled).toBe(plan);
       expect((w?.stations.length ?? 0) > 0).toBe(plan);
     }

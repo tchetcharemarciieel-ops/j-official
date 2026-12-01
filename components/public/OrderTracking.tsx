@@ -255,6 +255,12 @@ export function OrderTracking({ slug, token, demo, fresh, sessionKey, payError }
         <h1 className="text-2xl font-bold">Commande {order.number}</h1>
         <p className="text-sm text-slate-600">{order.table ? `Table ${order.table} · ` : ""}{hhmm(order.created_at)} · {money(order.total)}</p>
       </header>
+      {!order.cancelled && !order.steps.servie && (
+        <a href={`/r/${slug}/suivi/${token}/play${demo ? "?demo=1" : ""}`} className="mx-3 mt-3 flex items-center gap-3 rounded-2xl px-4 py-3 text-white shadow-lg transition active:scale-[0.98]" style={{ background: "linear-gradient(135deg,#071246,#0b2a8a)", border: "1px solid #22d3ee88", boxShadow: "0 0 18px #22d3ee44" }}>
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-lg font-black" style={{ background: "radial-gradient(circle at 30% 25%,#ff2d55,#9b1030)", boxShadow: "0 0 14px #ff2d55aa" }} aria-hidden>▶</span>
+          <span className="min-w-0 flex-1 leading-tight"><span className="block text-sm font-black tracking-widest"><span>MINI</span><span style={{ color: "#ff2d55" }}>PLAY</span></span><span className="block text-xs text-cyan-100/80">Jouez pendant que vous attendez : votre commande reste suivie ici.</span></span>
+        </a>
+      )}
       {toast && <p role="status" className="sticky top-2 z-20 mx-3 mt-3 rounded-2xl px-4 py-3 text-center font-semibold text-white shadow-lg" style={{ background: primary, animation: "fade-up .25s ease both" }}>{toast}</p>}
       {!asked && notif === "default" && push === "off" && Boolean(pushKey) && !order.cancelled && !order.steps.servie && (
         <div className="fixed inset-0 z-40 flex items-end bg-black/40 p-3 sm:items-center sm:justify-center" role="dialog" aria-modal="true" aria-labelledby="ask-push">

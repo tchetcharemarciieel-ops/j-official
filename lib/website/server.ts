@@ -39,7 +39,7 @@ export async function inspectSite(url: string, siteKey: string): Promise<{ ok: t
     }
     let res: Response;
     try {
-      res = await fetch(current, { redirect: "manual", headers: { "user-agent": "MiniSoft-RCA-Site-Check/1.0 (+https://minisoft-rca.onrender.com)", accept: "text/html" }, signal: AbortSignal.timeout(8000), cache: "no-store" });
+      res = await fetch(current, { redirect: "manual", headers: { "user-agent": "MiniSoft-RCA-Site-Check/1.0 (+https://minisolt.site)", accept: "text/html" }, signal: AbortSignal.timeout(8000), cache: "no-store" });
     } catch {
       return { ok: false, error: "Le site ne répond pas (délai dépassé ou adresse introuvable). Vérifiez l'adresse." };
     }

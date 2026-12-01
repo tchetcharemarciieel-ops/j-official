@@ -1,5 +1,5 @@
 {
-  "endpoint": "https://minisoft-rca.onrender.com/api/apps/IDENTIFIANT_DU_LOGICIEL/venue/vision",
+  "endpoint": "https://minisolt.site/api/apps/IDENTIFIANT_DU_LOGICIEL/venue/vision",
   "camera_id": "IDENTIFIANT_DE_LA_CAMERA",
   "key": "",
   "source": "rtsp://utilisateur:motdepasse@192.168.1.50:554/stream1",

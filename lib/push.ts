@@ -34,7 +34,7 @@ export async function sendPush(sub: PushSub, payload: { title: string; body: str
   const k = vapidKeys();
   if (!k) return "error";
   try {
-    const subject = /^https:\/\//.test(SITE_URL) ? SITE_URL : "https://minisolt.site";
+    const subject = /^https:\/\//.test(SITE_URL) ? SITE_URL : "https://minisoft.site";
     await webpush.sendNotification(sub, JSON.stringify(payload), { vapidDetails: { subject, publicKey: k.publicKey, privateKey: k.privateKey }, TTL: 3600, urgency: "high", timeout: 10_000 });
     return "ok";
   } catch (e) {

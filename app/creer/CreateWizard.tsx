@@ -213,11 +213,6 @@ export function CreateWizard({ initialProblem, ai, credits, costs }: { initialPr
         ))}
       </ol>
 
-      {!ai && step === "describe" && (
-        <p className="mb-6 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Aucun fournisseur IA n&apos;est configuré sur cette plateforme : l&apos;analyse sera faite par le système de secours (mots-clés et modèles validés). Elle est gratuite mais moins précise.
-        </p>
-      )}
 
       {error && (
         <div role="alert" className="mb-6 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:flex-row sm:items-center sm:justify-between">
@@ -305,8 +300,8 @@ export function CreateWizard({ initialProblem, ai, credits, costs }: { initialPr
                 : ai
                   ? balance >= costs.diagnose
                     ? `Analyse par l'IA : ${costs.diagnose} crédits, remboursés en cas d'échec. Solde : ${balance} crédits.`
-                    : `Solde insuffisant pour l'IA (${balance} crédits) : l'analyse sera faite par le système de secours, gratuitement.`
-                  : "Analyse par le système de secours : gratuite."}
+                    : `Solde insuffisant pour l'analyse par l'IA (${balance} crédits) : l'analyse standard est gratuite.`
+                  : "Analyse gratuite."}
             </div>
             <button className="btn btn-primary" disabled={loading || problem.trim().length < 5} onClick={() => diagnose([])}>
               {loading && <span className="spinner" />} {loading ? "Analyse en cours…" : "Analyser mon problème"}
@@ -446,19 +441,8 @@ function EngineNotice({ result, canRetry, loading, onRetry }: { result: Omit<Dia
         Analyse réalisée par l&apos;IA ({result.provider.name} · {result.provider.model}){result.provider.fallback ? ", modèle de secours gratuit : le modèle principal avait atteint sa limite" : ""}{result.creditsUsed > 0 ? ` · ${result.creditsUsed} crédits utilisés` : ""}.
       </p>
     );
-  return (
-    <div className="mt-4 flex flex-col gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
-      <p>
-        <strong>Résultat du système de secours (mots-clés), sans IA.</strong>
-        {result.fallbackReason && <span className="block">{result.fallbackReason}</span>}
-      </p>
-      {canRetry && (
-        <button type="button" className="btn btn-ghost shrink-0" onClick={onRetry} disabled={loading}>
-          {loading ? <span className="spinner" /> : <RotateCcw className="h-4 w-4" aria-hidden />} Réessayer avec l&apos;IA
-        </button>
-      )}
-    </div>
-  );
+  // Analyse sans IA : aucun message d'avertissement ni bouton « Réessayer » n'est affiché.
+  return null;
 }
 
 function DList({ title, items, warn }: { title: string; items: string[]; warn?: boolean }) {

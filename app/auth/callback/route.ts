@@ -13,6 +13,8 @@ export async function GET(request: Request) {
   const supabase = await createClient();
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (!error) return NextResponse.redirect(new URL(next, siteOrigin(request)));
+  // Réinitialisation de mot de passe : lien ouvert dans un autre navigateur que celui de la demande, ou lien déjà utilisé.
+  if (next.startsWith("/reinitialiser")) return NextResponse.redirect(new URL("/mot-de-passe-oublie?erreur=reset", siteOrigin(request)));
   // Lien ouvert dans un autre navigateur que celui de l'inscription : l'adresse est confirmée
   // par Supabase, mais la session ne peut pas s'ouvrir ici. On invite à se connecter.
   return NextResponse.redirect(new URL(`/connexion?info=confirme&next=${encodeURIComponent(next)}`, siteOrigin(request)));

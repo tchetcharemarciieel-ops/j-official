@@ -30,7 +30,7 @@ export function AuthForm({ mode, onboarding, onSignedUp }: { mode: "login" | "si
   const [company, setCompany] = useState("");
   const [confirm, setConfirm] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(params.get("erreur") === "expire" ? "Ce lien a expiré. Connectez-vous pour recevoir un nouvel e-mail de confirmation." : params.get("erreur") === "lien" ? "Lien invalide ou déjà utilisé." : "");
+  const [error, setError] = useState(params.get("erreur") === "expire" ? "Ce lien a expiré. Connectez-vous pour recevoir un nouvel e-mail de confirmation." : params.get("erreur") === "reset" ? "Ce lien de réinitialisation ne peut pas être utilisé ici. Ouvrez-le dans le même navigateur que celui où vous avez fait la demande, ou demandez un nouveau lien ci-dessous." : params.get("erreur") === "lien" ? "Lien invalide ou déjà utilisé." : "");
   const [info, setInfo] = useState(params.get("info") === "confirme" ? "Adresse e-mail confirmée. Connectez-vous avec votre e-mail et votre mot de passe." : params.get("info") === "deconnecte" ? "Vous êtes déconnecté. Saisissez votre e-mail et votre mot de passe pour vous reconnecter." : "");
   // Inscription réussie : en attente de la confirmation de l'adresse e-mail.
   const [sentTo, setSentTo] = useState("");
@@ -83,8 +83,9 @@ export function AuthForm({ mode, onboarding, onSignedUp }: { mode: "login" | "si
         }
         setSentTo(email);
       } else if (mode === "forgot") {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/auth/callback?next=/reinitialiser` });
-        if (error) return setError(frError(error.message));
+        const res = await fetch("/api/auth/forgot", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) });
+        const out = (await res.json().catch(() => ({}))) as { error?: string; details?: string[] };
+        if (!res.ok) return setError(out.details?.[0]?.split(" : ").pop() ?? out.error ?? "Envoi impossible.");
         setInfo("Si un compte existe pour cette adresse, un lien de réinitialisation vient d'être envoyé.");
       } else {
         const { error } = await supabase.auth.updateUser({ password });

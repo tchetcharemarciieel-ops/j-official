@@ -36,8 +36,6 @@ export function AuthForm({ mode, onboarding, onSignedUp }: { mode: "login" | "si
   const [sentTo, setSentTo] = useState("");
   const [code, setCode] = useState("");
   const [unconfirmed, setUnconfirmed] = useState(false);
-  // Mot de passe oublié : adresse à laquelle un code a été envoyé, puis saisie du code et du nouveau mot de passe.
-  const [resetEmail, setResetEmail] = useState("");
 
   async function resend(address: string) {
     setError("");
@@ -88,10 +86,7 @@ export function AuthForm({ mode, onboarding, onSignedUp }: { mode: "login" | "si
         const res = await fetch("/api/auth/forgot", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) });
         const out = (await res.json().catch(() => ({}))) as { error?: string; details?: string[] };
         if (!res.ok) return setError(out.details?.[0]?.split(" : ").pop() ?? out.error ?? "Envoi impossible.");
-        setCode("");
-        setPassword("");
-        setConfirm("");
-        setResetEmail(email);
+        setInfo("Si un compte existe pour cette adresse, un e-mail vient d'être envoyé. Ouvrez-le et touchez le lien pour changer votre mot de passe (pensez à regarder dans les courriers indésirables).");
       } else {
         const { error } = await supabase.auth.updateUser({ password });
         if (error) return setError(frError(error.message));
@@ -104,69 +99,6 @@ export function AuthForm({ mode, onboarding, onSignedUp }: { mode: "login" | "si
       setLoading(false);
     }
   }
-
-  if (resetEmail)
-    return (
-      <div className="space-y-4 text-sm text-slate-700">
-        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
-          <p className="font-semibold text-slate-900">Vérifiez votre adresse e-mail</p>
-          <p className="mt-1">
-            Si un compte existe pour <strong>{resetEmail}</strong>, un e-mail vient d&apos;être envoyé. Si l&apos;e-mail contient un code, saisissez-le ci-dessous puis choisissez votre nouveau mot de passe. S&apos;il contient seulement un lien (« Reset password »), touchez ce lien dans le même navigateur : il ouvre directement la page du nouveau mot de passe.
-          </p>
-          <p className="mt-2 text-xs text-slate-500">Pensez à regarder dans les courriers indésirables (spam).</p>
-        </div>
-        <form
-          className="space-y-3"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setError("");
-            setInfo("");
-            if (password.length < 8) return setError("Le mot de passe doit contenir au moins 8 caractères.");
-            if (password !== confirm) return setError("Les deux mots de passe ne sont pas identiques.");
-            setLoading(true);
-            try {
-              const res = await fetch("/api/auth/reset", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: resetEmail, code, password }) });
-              const body = (await res.json().catch(() => ({}))) as { error?: string; details?: string[] };
-              if (!res.ok) return setError(body.details?.[0]?.split(" : ").pop() ?? body.error ?? "Réinitialisation impossible.");
-              setInfo("Mot de passe modifié. Vous êtes connecté.");
-              setTimeout(() => { router.replace("/espace"); router.refresh(); }, 800);
-            } catch {
-              setError("Impossible de joindre le serveur. Vérifiez votre connexion Internet puis réessayez.");
-            } finally {
-              setLoading(false);
-            }
-          }}
-        >
-          <label className="label" htmlFor="reset-code">Code reçu par e-mail</label>
-          <input id="reset-code" className="input text-center font-mono text-2xl tracking-[0.4em]" inputMode="numeric" autoComplete="one-time-code" maxLength={10} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
-          <label className="label" htmlFor="reset-password">Nouveau mot de passe</label>
-          <input id="reset-password" type="password" className="input" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
-          <label className="label" htmlFor="reset-confirm">Confirmation du mot de passe</label>
-          <input id="reset-confirm" type="password" className="input" required minLength={8} value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" />
-          {confirm && confirm !== password && <p className="text-xs text-red-600">Les mots de passe ne correspondent pas.</p>}
-          <button type="submit" className="btn btn-primary w-full" disabled={loading || code.length < 6 || password.length < 8}>{loading ? "Enregistrement…" : "Enregistrer le nouveau mot de passe"}</button>
-        </form>
-        {error && <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-red-700">{error}</p>}
-        {info && <p role="status" className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-green-700">{info}</p>}
-        <button
-          type="button"
-          className="btn btn-ghost w-full"
-          onClick={async () => {
-            setError("");
-            setInfo("");
-            const res = await fetch("/api/auth/forgot", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: resetEmail }) }).catch(() => null);
-            const body = (await res?.json().catch(() => ({}))) as { error?: string; details?: string[] } | undefined;
-            if (!res || !res.ok) return setError(body?.details?.[0]?.split(" : ").pop() ?? body?.error ?? "Envoi impossible.");
-            setInfo("Un nouveau code vient d'être envoyé.");
-          }}
-        >
-          Renvoyer un code
-        </button>
-        <p className="text-center">
-          Mauvaise adresse ? <button type="button" className="text-blue-700" onClick={() => (setResetEmail(""), setCode(""), setError(""), setInfo(""))}>Modifier</button>
-        </p>
-      </div>
-    );
 
   if (sentTo)
     return (
@@ -252,7 +184,7 @@ export function AuthForm({ mode, onboarding, onSignedUp }: { mode: "login" | "si
       {info && <p role="status" className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">{info}</p>}
       <button className="btn btn-primary w-full" disabled={loading}>
         {loading && <span className="spinner" />}
-        {mode === "login" ? "Se connecter" : mode === "signup" ? "Créer mon compte" : mode === "forgot" ? "Envoyer le code" : "Enregistrer"}
+        {mode === "login" ? "Se connecter" : mode === "signup" ? "Créer mon compte" : mode === "forgot" ? "Envoyer le lien" : "Enregistrer"}
       </button>
       <div className="flex flex-col gap-2 text-center text-sm text-slate-600">
         {mode === "login" && (

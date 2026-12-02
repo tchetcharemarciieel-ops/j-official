@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { adminClient } from "@/lib/supabase/admin";
 import { getPlans, xaf } from "@/lib/plans";
-import { activePaymentProvider, PAYMENT_PROVIDERS } from "@/lib/payments";
+import { PAYMENT_PROVIDERS } from "@/lib/payments";
+import { listProviders } from "@/lib/payment-providers";
 import { fmtDate, fmtDateTime } from "@/lib/status";
 import { Badge, Card, Empty, PageHeader, Table, Tile, fmtXaf } from "@/components/admin/ui";
 import { JsonForm } from "@/components/admin/Controls";
@@ -35,7 +36,8 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
     db.from("payments").select("id,user_id,plan_id,provider,provider_ref,amount_xaf,status,created_at,confirmed_at").order("created_at", { ascending: false }).limit(2000),
     db.from("profiles").select("id,email").limit(10000),
   ]);
-  const provider = activePaymentProvider();
+  const providers = await listProviders();
+  const provider = providers.find((p) => p.selectable);
   const email = (id: string | null) => users?.find((u) => u.id === id)?.email ?? "—";
   const planName = (id: string | null) => plans.find((p) => p.id === id)?.name ?? id ?? "—";
   const subList = (subs ?? []).filter((s) => !abonnements || s.status === abonnements);
@@ -46,16 +48,23 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
     <div className="space-y-4">
       <PageHeader title="Abonnements et paiements" subtitle="Formules, abonnements et transactions. Un paiement n'est « réussi » qu'après confirmation du prestataire." />
 
-      <Card>
-        {provider ? (
-          <p className="text-sm"><Badge tone="green">Paiement en ligne actif</Badge> Prestataire : {provider.label}</p>
-        ) : (
-          <div className="text-sm text-slate-700">
-            <p><Badge tone="amber">Aucun prestataire de paiement configuré</Badge></p>
-            <p className="mt-2">Aucun paiement en ligne n&apos;est possible pour l&apos;instant ; les formules sont attribuées manuellement depuis la fiche d&apos;un utilisateur (enregistrées comme « manuel », sans paiement). L&apos;architecture (lib/payments.ts) est prête à recevoir un prestataire adapté à la RCA : Mobile Money (Orange Money, Moov Money) via un agrégateur comme CinetPay, ou un autre prestataire disposant de notifications signées.</p>
-            {PAYMENT_PROVIDERS.length === 0 && <p className="mt-1 text-xs text-slate-500">Prestataires intégrés : aucun pour l&apos;instant.</p>}
-          </div>
-        )}
+      <Card title="Prestataires de paiement" subtitle="Chaque prestataire est indépendant. Le client choisit parmi ceux qui sont activés. Un prestataire ne peut être activé que si son connecteur sait vérifier un paiement chez le prestataire.">
+        <div className="grid gap-3 lg:grid-cols-3">
+          {providers.map((p) => (
+            <div key={p.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+              <p className="flex flex-wrap items-center gap-2 font-medium">{p.label}
+                {p.selectable ? <Badge tone="green">Proposé aux clients</Badge> : p.enabled ? <Badge tone="amber">Activé, clés manquantes</Badge> : <Badge>Désactivé</Badge>}
+              </p>
+              <p className="mt-1 text-xs text-slate-600">Mode : {p.mode === "live" ? "production" : "test"} · Clés sur le serveur : {p.configured ? "présentes" : "absentes"}</p>
+              {!p.ready && p.blocker && <p className="mt-2 text-xs text-amber-800">{p.blocker}</p>}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {p.ready && <Action url="/api/admin/payment-providers" method="PATCH" body={{ provider: p.id, enabled: !p.enabled }} label={p.enabled ? "Désactiver" : "Activer"} confirm={p.enabled ? `Retirer ${p.label} des moyens de paiement proposés ?` : undefined} done={p.enabled ? "Désactivé" : "Activé"} />}
+                {p.ready && p.id !== "saspay" && <Action url="/api/admin/payment-providers" method="PATCH" body={{ provider: p.id, mode: p.mode === "live" ? "test" : "live" }} label={p.mode === "live" ? "Passer en test" : "Passer en production"} confirm={p.mode === "live" ? undefined : `Passer ${p.label} en production : de vrais paiements seront encaissés.`} done="Mode modifié" />}
+              </div>
+            </div>
+          ))}
+        </div>
+        {!provider && <p className="mt-3 text-sm text-slate-700">Aucun prestataire n&apos;est proposé pour l&apos;instant : les formules sont attribuées manuellement depuis la fiche d&apos;un utilisateur (enregistrées comme « manuel », sans paiement).</p>}
       </Card>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

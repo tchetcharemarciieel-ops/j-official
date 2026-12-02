@@ -1,19 +1,17 @@
 import type { Metadata } from "next";
-import { LegalPage } from "@/components/LegalPage";
-import { getSite } from "@/lib/site";
+import { LegalPage, LEGAL_EDITOR } from "@/components/LegalPage";
 
 export const metadata: Metadata = { title: "Confidentialité et cookies", description: "Données collectées par MiniSoft RCA, finalités, conservation, vos droits et cookies." };
 export const dynamic = "force-dynamic";
 
-export default async function Page() {
-  const { contact } = await getSite();
-  const mail = contact.email ? <a className="text-blue-700 underline" href={`mailto:${contact.email}`}>{contact.email}</a> : "le contact indiqué dans les mentions légales";
+export default function Page() {
+  const mail = <a className="text-blue-700 underline" href={`mailto:${LEGAL_EDITOR.email}`}>{LEGAL_EDITOR.email}</a>;
   return (
     <LegalPage
       title="Confidentialité et cookies"
       intro="Voici, simplement, quelles données nous recevons, pourquoi, avec qui elles sont partagées, combien de temps elles sont gardées et comment exercer vos droits. Nous ne vendons aucune donnée."
       sections={[
-        { title: "Qui est responsable ?", paragraphs: ["Pour les comptes et l'usage de la plateforme, le responsable est l'éditeur de MiniSoft RCA.", "Pour les données que votre entreprise saisit dans son logiciel (clients, commandes, employés, élèves…), c'est votre entreprise qui décide de leur usage : MiniSoft RCA les héberge et les traite uniquement pour faire fonctionner votre logiciel."] },
+        { title: "Qui est responsable ?", paragraphs: ["Pour les comptes et l'usage de la plateforme, le responsable est l'éditeur de MiniSoft RCA : Bao Bracy, Bangui (République centrafricaine).", "Pour les données que votre entreprise saisit dans son logiciel (clients, commandes, employés, élèves…), c'est votre entreprise qui décide de leur usage : MiniSoft RCA les héberge et les traite uniquement pour faire fonctionner votre logiciel."] },
         { title: "Données que nous recevons", bullets: ["Compte : nom, adresse e-mail, mot de passe (conservé sous forme protégée par le service d'authentification, jamais lisible), nom de l'entreprise.", "Votre logiciel : les fiches que vous ou votre équipe saisissez, les rôles et accès de l'équipe, les versions et sauvegardes.", "Menu en ligne : le contenu d'une commande, le numéro de table, les paiements enregistrés et le suivi, ainsi que le pseudo et les scores des jeux MiniPlay.", "Formulaires de contact : nom, coordonnées et message envoyés.", "Journaux techniques de sécurité (connexions, actions sensibles, limites de requêtes) pour protéger le service."] },
         { title: "Pourquoi (finalités)", bullets: ["Créer, faire fonctionner, modifier et protéger votre logiciel.", "Vous connecter, envoyer les e-mails de vérification et de récupération de mot de passe.", "Répondre à vos demandes et vous aider.", "Prévenir les abus et la fraude, et améliorer le service."] },
         { title: "Analyse par intelligence artificielle", paragraphs: ["Quand vous demandez une analyse ou une modification par IA, le texte de votre besoin (et les fichiers que vous joignez) est envoyé à un fournisseur d'IA pour produire le plan du logiciel. Ne saisissez pas d'informations sensibles inutiles (mots de passe, pièces d'identité, données de santé)."] },

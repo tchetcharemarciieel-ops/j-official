@@ -3,6 +3,8 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 
 export type LegalSection = { title: string; paragraphs?: React.ReactNode[]; bullets?: React.ReactNode[] };
+/** Éditeur et responsable de publication (renseignés par le propriétaire du site). */
+export const LEGAL_EDITOR = { name: "Bao Bracy", city: "Bangui", country: "République centrafricaine", email: "minisoltrca@gmail.com" } as const;
 export const LEGAL_UPDATED = "2 décembre 2026";
 export const LEGAL_LINKS = [
   { href: "/mentions-legales", label: "Mentions légales" },

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { LegalPage } from "@/components/LegalPage";
+import { LegalPage, LEGAL_EDITOR } from "@/components/LegalPage";
 import { getSite } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Mentions légales", description: "Éditeur, contact, hébergement et propriété intellectuelle de MiniSoft RCA." };
@@ -13,7 +13,7 @@ export default async function Page() {
       title="Mentions légales"
       intro={`Le site et la plateforme ${branding.name} permettent de créer des mini-logiciels de gestion pour les entreprises (commandes, stocks, clients, factures…).`}
       sections={[
-        { title: "Éditeur du site", paragraphs: [`${branding.name} · ${contact.address || "République centrafricaine"}.`], bullets: [contact.email ? <>E-mail : <a className="text-blue-700 underline" href={`mailto:${contact.email}`}>{contact.email}</a></> : "E-mail : via le formulaire de contact de la page d'accueil", phone ? `WhatsApp : ${phone}` : "Contact : formulaire « Présentez votre projet » de la page d'accueil"] },
+        { title: "Éditeur du site et responsable de publication", paragraphs: [`${branding.name} est édité par ${LEGAL_EDITOR.name}, responsable de publication, ${LEGAL_EDITOR.city} (${LEGAL_EDITOR.country}).`], bullets: [<>E-mail : <a className="text-blue-700 underline" href={`mailto:${LEGAL_EDITOR.email}`}>{LEGAL_EDITOR.email}</a></>, phone ? `WhatsApp : ${phone}` : "Contact : formulaire « Présentez votre projet » de la page d'accueil"] },
         { title: "Hébergement et services techniques", paragraphs: ["Le site est hébergé chez Render (région Francfort, Allemagne). Les données (comptes, logiciels, fiches) sont stockées chez Supabase (région Francfort, Allemagne), qui assure aussi l'authentification. Les connexions se font en HTTPS."] },
         { title: "Propriété intellectuelle", paragraphs: ["La marque, le logo, le design, les textes et le code de la plateforme appartiennent à son éditeur. Toute reproduction sans autorisation est interdite.", "Les logiciels que vous créez, ainsi que les données que vous y saisissez, restent les vôtres."] },
         { title: "Responsabilité", paragraphs: ["Nous faisons le maximum pour que le service soit disponible et exact, sans pouvoir garantir une disponibilité permanente. Les propositions générées (plans de logiciel, textes, calculs) sont une aide : vérifiez-les avant de vous en servir pour une décision importante (comptabilité, santé, paie…).", "Les entreprises qui publient un menu en ligne ou un logiciel restent responsables de leur contenu (prix, produits, informations affichées) et de leurs obligations envers leurs propres clients."] },

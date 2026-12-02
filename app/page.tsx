@@ -365,7 +365,10 @@ export default async function Home() {
                   <Link href="/demo" className="btn btn-primary mt-4">Essayer la démonstration</Link>
                 </div>
               ) : (
-                <LeadForm source="accueil" />
+                <>
+                  <LeadForm source="accueil" />
+                  <p className="mt-3 text-center text-xs text-slate-500">En envoyant ce formulaire, vous acceptez que nous utilisions vos coordonnées pour vous répondre. <Link href="/confidentialite" className="text-blue-700 underline">Confidentialité</Link> · <Link href="/mentions-legales" className="text-blue-700 underline">Mentions légales</Link></p>
+                </>
               )}
             </Reveal>
           </div>

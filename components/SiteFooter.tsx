@@ -74,7 +74,14 @@ export async function SiteFooter() {
           <li><Link href="/modeles" className="font-medium text-blue-700 hover:text-blue-600">etc.</Link></li>
         </ul>
       </nav>
-      <p className="border-t border-slate-200 px-4 py-6 text-center text-xs text-slate-500">© {new Date().getFullYear()} {branding.name} · Prix en francs CFA (XAF)</p>
+      <div className="border-t border-slate-200 px-4 py-6 text-center text-xs text-slate-500">
+        <ul className="mb-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2" aria-label="Informations légales">
+          <li><Link href="/mentions-legales" className="hover:text-blue-600">Mentions légales</Link></li>
+          <li><Link href="/confidentialite" className="hover:text-blue-600">Confidentialité et cookies</Link></li>
+          <li><Link href="/conditions" className="hover:text-blue-600">Conditions d&apos;utilisation</Link></li>
+        </ul>
+        <p>© {new Date().getFullYear()} {branding.name} · Prix en francs CFA (XAF)</p>
+      </div>
     </footer>
   );
 }

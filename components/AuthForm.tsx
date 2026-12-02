@@ -182,6 +182,7 @@ export function AuthForm({ mode, onboarding, onSignedUp }: { mode: "login" | "si
         <button type="button" className="btn btn-ghost w-full" onClick={async () => { await resend(email); setSentTo(email); }}>Recevoir un code de vérification</button>
       )}
       {info && <p role="status" className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">{info}</p>}
+      {mode === "signup" && <p className="text-center text-xs text-slate-500">En créant un compte, vous acceptez les <Link href="/conditions" className="text-blue-700 underline">conditions d&apos;utilisation</Link> et la <Link href="/confidentialite" className="text-blue-700 underline">politique de confidentialité</Link>.</p>}
       <button className="btn btn-primary w-full" disabled={loading}>
         {loading && <span className="spinner" />}
         {mode === "login" ? "Se connecter" : mode === "signup" ? "Créer mon compte" : mode === "forgot" ? "Envoyer le lien" : "Enregistrer"}

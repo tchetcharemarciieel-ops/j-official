@@ -148,9 +148,9 @@ export function Workspace({ data, initialTab }: { data: WorkspaceData; initialTa
 
 export function Panel({ title, subtitle, children, actions }: { title: string; subtitle?: string; children: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <section className="glass rounded-2xl p-5 sm:p-6">
+    <section className="glass min-w-0 rounded-2xl p-5 sm:p-6 [&_.grid>*]:min-w-0">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-        <div>
+        <div className="min-w-0">
           <h2 className="font-display text-lg font-semibold text-slate-900">{title}</h2>
           {subtitle && <p className="mt-1 text-sm text-slate-600">{subtitle}</p>}
         </div>

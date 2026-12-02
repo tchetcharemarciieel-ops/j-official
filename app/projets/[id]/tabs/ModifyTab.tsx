@@ -85,8 +85,8 @@ export function ModifyTab({ data, spec, onChanged, goTo }: { data: WorkspaceData
       {custom && (
         <>
           <Panel title="Fonctionnalités" subtitle="Ajoutez ou retirez des fonctionnalités, puis vérifiez le résultat avant d'enregistrer.">
-            <div className="grid gap-6 lg:grid-cols-2">
-              <div>
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
+              <div className="min-w-0">
                 <p className="label">Dans votre logiciel</p>
                 <ul className="space-y-2">
                   {current.entities.map((e) => (
@@ -97,7 +97,7 @@ export function ModifyTab({ data, spec, onChanged, goTo }: { data: WorkspaceData
                   ))}
                 </ul>
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="label">Que vous pouvez ajouter</p>
                 {available.length === 0 ? <p className="text-sm text-slate-600">Toutes les fonctionnalités proposées sont déjà présentes.</p> : (
                   <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">

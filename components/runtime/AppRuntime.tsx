@@ -171,7 +171,7 @@ function GeneratedRuntime({ projectId, spec, mode, role, perms = null, compact =
   };
 
   return (
-    <div style={style} className={`flex bg-slate-50 text-slate-900 ${compact ? "min-h-[640px] rounded-2xl" : "min-h-dvh"}`}>
+    <div style={style} className={`flex w-full max-w-full overflow-x-clip bg-slate-50 text-slate-900 ${compact ? "min-h-[640px] rounded-2xl" : "min-h-dvh"}`}>
       <aside className={`no-print hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white p-4 lg:flex ${compact ? "rounded-l-2xl" : ""}`}>
         <Brand spec={spec} />
         <div className="mt-6 flex-1">{nav}</div>
@@ -184,7 +184,7 @@ function GeneratedRuntime({ projectId, spec, mode, role, perms = null, compact =
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur">
-          <div className="flex items-center gap-3 lg:hidden">
+          <div className="flex min-w-0 items-center gap-2 lg:hidden">
             {(!ws.enabled || dataAllowed) && <button className="rounded-lg border border-slate-200 px-3 py-2" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen} aria-label="Menu"><Menu className="h-4 w-4" aria-hidden /></button>}
             <Brand spec={spec} small />
           </div>
@@ -207,8 +207,8 @@ function GeneratedRuntime({ projectId, spec, mode, role, perms = null, compact =
               </div>
             )}
           </div>
-          <div className="flex items-center gap-2 text-xs">
-            {manage && <a href={`/projets/${projectId}?onglet=modifier`} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-800 hover:border-slate-300"><Pencil className="h-3.5 w-3.5" aria-hidden /><span className="hidden sm:inline">Modifier mon mini-logiciel</span><span className="sm:hidden">Modifier</span></a>}
+          <div className="flex shrink-0 items-center gap-1.5 text-xs sm:gap-2">
+            {manage && <a href={`/projets/${projectId}?onglet=modifier`} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-800 hover:border-slate-300"><Pencil className="h-3.5 w-3.5" aria-hidden /><span className="hidden sm:inline">Modifier mon mini-logiciel</span><span className="hidden min-[460px]:inline sm:hidden">Modifier</span></a>}
             {mode !== "live" && <span className="rounded-full bg-amber-100 px-2.5 py-1 font-medium text-amber-800">Démo</span>}
             {mode === "live" && !compact && <NotificationBell />}
             {data.pending > 0 && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-amber-800">{data.pending} en attente d&apos;envoi</span>}

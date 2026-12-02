@@ -3,7 +3,7 @@ import { saspayKey } from "./saspay";
 import { adminClient } from "./supabase/admin";
 
 /**
- * Prestataires de paiement des abonnements : trois connecteurs indépendants (SasPay, FeexPay, Zingo Pay).
+ * Prestataires de paiement des abonnements : des connecteurs indépendants (SasPay en service, Zingo Pay en attente de sa documentation officielle).
  * Chacun a son propre fichier, ses propres clés et son propre état ; l'administrateur active ou désactive
  * chaque prestataire et choisit son mode (test / production). Le client choisit parmi les prestataires
  * sélectionnables au moment de payer.
@@ -12,19 +12,17 @@ import { adminClient } from "./supabase/admin";
  * prestataire lui-même, d'après sa documentation officielle. Tant que ce n'est pas le cas il ne peut pas
  * être activé : MiniSoft n'active jamais un abonnement sans confirmation vérifiée.
  */
-export type ProviderId = "saspay" | "feexpay" | "zingopay";
+export type ProviderId = "saspay" | "zingopay";
 export type ProviderMode = "test" | "live";
 
 export const PROVIDER_CATALOG: { id: ProviderId; label: string; ready: boolean; blocker?: string }[] = [
   { id: "saspay", label: "SasPay", ready: true },
-  { id: "feexpay", label: "FeexPay", ready: false, blocker: "Connecteur en attente : l'adresse de vérification du statut et la signature des notifications doivent venir de la documentation officielle FeexPay." },
   { id: "zingopay", label: "Zingo Pay", ready: false, blocker: "Connecteur en attente : la documentation officielle de Zingo Pay est nécessaire (aucun point d'accès n'est supposé)." },
 ];
 
 /** Clés présentes dans l'environnement du serveur (jamais renvoyées au navigateur). */
 export function providerConfigured(id: ProviderId): boolean {
   if (id === "saspay") return saspayKey() !== null;
-  if (id === "feexpay") return Boolean((process.env.FEEXPAY_TOKEN || "").trim() && (process.env.FEEXPAY_SHOP_ID || "").trim());
   return Boolean((process.env.ZINGOPAY_API_KEY || "").trim());
 }
 

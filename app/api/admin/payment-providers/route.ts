@@ -5,7 +5,7 @@ import { HttpError } from "@/lib/access";
 import { adminAudit, assertAdminApi } from "@/lib/admin";
 import { setProvider } from "@/lib/payment-providers";
 
-const body = z.object({ provider: z.enum(["saspay", "feexpay", "zingopay"]), enabled: z.boolean().optional(), mode: z.enum(["test", "live"]).optional() });
+const body = z.object({ provider: z.enum(["saspay", "zingopay"]), enabled: z.boolean().optional(), mode: z.enum(["test", "live"]).optional() });
 
 /** Active ou désactive un prestataire de paiement, ou change son mode (test / production). */
 export const PATCH = route(async (req) => {

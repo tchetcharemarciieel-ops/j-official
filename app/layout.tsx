@@ -12,7 +12,18 @@ export const metadata: Metadata = {
   title: { default: "MiniSoft RCA — Une phrase. Votre logiciel.", template: "%s · MiniSoft RCA" },
   description: "Décrivez vos besoins et obtenez un mini-logiciel de gestion adapté à votre activité : commandes, stocks, clients, factures. En français et en FCFA.",
   manifest: "/manifest.webmanifest",
-  icons: { icon: "/icon.svg", apple: "/brand/icon-180.png" },
+  // Favicon pour Google : image carrée, multiple de 48 px, à une adresse stable et explorable (plus /favicon.ico à la racine).
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/brand/favicon-48.png", sizes: "48x48", type: "image/png" },
+      { url: "/brand/favicon-96.png", sizes: "96x96", type: "image/png" },
+      { url: "/brand/favicon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: "/brand/icon-180.png",
+  },
   appleWebApp: { capable: true, title: "MiniSoft RCA", statusBarStyle: "default" },
 };
 

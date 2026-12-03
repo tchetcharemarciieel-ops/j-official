@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowRight, Boxes, Briefcase, Check, Hotel, LayoutGrid, Pill, ShoppingCart, Sparkles, Truck, UtensilsCrossed, Wrench, GraduationCap, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, Boxes, Briefcase, Check, Hotel, LayoutGrid, Pill, Printer, ShoppingCart, Sparkles, Truck, UtensilsCrossed, Wrench, GraduationCap, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /** Icônes disponibles pour le catalogue (clé texte : les éléments peuvent venir d'une page serveur). */
-const ICONS: Record<string, LucideIcon> = { shop: ShoppingCart, bureau: Briefcase, transport: Truck, custom: Sparkles, restaurant: UtensilsCrossed, garage: Wrench, hotel: Hotel, pharmacie: Pill, ecole: GraduationCap, stock: Boxes, default: LayoutGrid };
+const ICONS: Record<string, LucideIcon> = { shop: ShoppingCart, bureau: Briefcase, transport: Truck, custom: Sparkles, restaurant: UtensilsCrossed, garage: Wrench, hotel: Hotel, pharmacie: Pill, ecole: GraduationCap, imprimerie: Printer, stock: Boxes, default: LayoutGrid };
 const TONES: Record<string, string> = { blue: "bg-blue-50 text-blue-600", indigo: "bg-indigo-50 text-indigo-600", emerald: "bg-emerald-50 text-emerald-600", amber: "bg-amber-50 text-amber-600", slate: "bg-slate-100 text-slate-600", rose: "bg-rose-50 text-rose-600" };
 
 export type CatalogItem = {

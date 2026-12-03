@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BureauPitch } from "@/app/creer/BureauPitch";
 import { EcolePitch } from "@/app/creer/EcolePitch";
+import { ImprimeriePitch } from "@/app/creer/ImprimeriePitch";
 import { ShopPitch } from "@/app/creer/ShopPitch";
 import { TransportPitch } from "@/app/creer/TransportPitch";
 import { CATALOG_GRID, CatalogCard, CatalogModal, type CatalogItem } from "./Catalog";
@@ -48,6 +49,15 @@ export const PRODUCTS: CatalogItem[] = [
     },
   },
   {
+    id: "imprimerie", icon: "imprimerie", tone: "emerald", name: "MiniSoft Imprimerie", short: "Vos clients envoient leurs fichiers par QR code, vous suivez chaque travail.",
+    features: ["Fichiers reçus par QR code", "Options choisies par le client", "Suivi jusqu'au retrait"], cta: "Créer",
+    detail: {
+      description: "Pour les imprimeries, copy-shops et cybercafés : le client scanne le QR code de votre boutique, envoie son fichier, choisit ses options (couleur, recto-verso, format, copies) et suit l'avancement. Vous recevez tout au même endroit, au lieu de fichiers éparpillés dans WhatsApp et les e-mails.",
+      features: ["QR code et page d'envoi pour vos clients", "PDF, images, Word, Excel, PowerPoint (20 Mo maximum)", "Couleur, recto-verso, format et finition notés avec chaque fichier", "Statuts : reçu, en impression, prêt, retiré", "Suivi par lien pour le client", "Prix fixé par vous, sans paiement en ligne", "Clients, dépenses et produits (papier, encre)"],
+      benefits: ["Plus de fichiers perdus ou d'options oubliées", "Moins de « c'est prêt ? » par téléphone", "Fichiers privés, effacés 7 jours après le retrait"],
+    },
+  },
+  {
     id: "custom", icon: "custom", tone: "amber", name: "Logiciel sur mesure", short: "Décrivez votre besoin, MiniSoft RCA crée votre logiciel.",
     features: ["Une phrase suffit", "Plan validé par vous", "Testé avant publication"], cta: "Décrire",
     detail: {
@@ -58,7 +68,7 @@ export const PRODUCTS: CatalogItem[] = [
   },
 ];
 
-const FORMS = { shop: ShopPitch, bureau: BureauPitch, transport: TransportPitch, ecole: EcolePitch } as const;
+const FORMS = { shop: ShopPitch, bureau: BureauPitch, transport: TransportPitch, ecole: EcolePitch, imprimerie: ImprimeriePitch } as const;
 
 /**
  * `mode="create"` (page de création) : la fiche contient le formulaire de création ; `mode="link"`

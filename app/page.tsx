@@ -1,6 +1,6 @@
 import { siteHref, STATIC_SITE } from "@/lib/site-mode";
 import Link from "next/link";
-import { ArrowRight, BarChart3, GraduationCap, History, Bell, Sparkles, Clock, Bike, Boxes, Briefcase, MapPin, Package, Truck, Building2, CalendarDays, Check, FileText, LifeBuoy, QrCode, Receipt, Settings, ShieldCheck, ShoppingCart, Users, Wallet } from "lucide-react";
+import { ArrowRight, BarChart3, GraduationCap, Printer, History, Bell, Sparkles, Clock, Bike, Boxes, Briefcase, MapPin, Package, Truck, Building2, CalendarDays, Check, FileText, LifeBuoy, QrCode, Receipt, Settings, ShieldCheck, ShoppingCart, Users, Wallet } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { HeroPrompt } from "@/components/HeroPrompt";
@@ -57,6 +57,7 @@ const NEWS = [
   { icon: Users, tag: "Nouveau", title: "Un module Clients complet", text: "Cherchez, filtrez, ouvrez une fiche détaillée avec son historique et ses actions rapides. Le même confort pour les ventes, les produits et les autres modules." },
   { icon: Sparkles, tag: "Nouveau", title: "Votre logiciel évolue avec vous", text: "Ajoutez un module, un champ ou un rôle sans tout refaire : aperçu avant/après, versions et sauvegardes automatiques." },
   { icon: GraduationCap, tag: "Nouveau", title: "MiniSoft École", text: "Élèves, classes, notes, présences, frais de scolarité, bulletins et espace parents, dans un logiciel pensé pour les établissements." },
+  { icon: Printer, tag: "Nouveau", title: "MiniSoft Imprimerie", text: "Vos clients envoient leurs fichiers par QR code et choisissent leurs options d'impression ; vous suivez chaque travail jusqu'au retrait." },
 ];
 
 const BENEFITS = [

@@ -21,8 +21,14 @@ const CONTENT_TYPES: Record<string, string> = {
  * Imprimerie par son adresse publique. `wantDemo` : test avant publication, réservé au propriétaire et aux
  * administrateurs connectés ; les travaux envoyés sont alors des données de test, séparées des données réelles.
  */
+const shopCache = new Map<string, { at: number; ctx: PrintCtx }>();
+const SHOP_TTL_MS = 15_000;
+
 export async function publicPrintShop(slug: string, wantDemo = false): Promise<PrintCtx> {
   if (!/^[a-z0-9][a-z0-9-]{2,60}$/.test(slug)) throw new HttpError(404, "Imprimerie introuvable.");
+  // Réception publique : on évite de refaire 4 requêtes à chaque envoi (serveur lent, réseau mobile).
+  const hit = wantDemo ? undefined : shopCache.get(slug);
+  if (hit && Date.now() - hit.at < SHOP_TTL_MS) return hit.ctx;
   const { data } = await adminClient().from("projects").select("*").eq("slug", slug).maybeSingle();
   const project = data as ProjectRow | null;
   if (!project) throw new HttpError(404, "Imprimerie introuvable.");
@@ -33,7 +39,12 @@ export async function publicPrintShop(slug: string, wantDemo = false): Promise<P
   if ((!wantDemo && project.status === "suspended") || (await projectLocked(project))) throw new HttpError(423, "Cette imprimerie ne reçoit pas de fichiers pour le moment.");
   const spec = wantDemo ? (draftSpec(project) ?? publishedSpec(project)) : publishedSpec(project);
   if (!spec || !spec.entities.some((e) => e.key === "impressions")) throw new HttpError(404, "Ce logiciel ne reçoit pas de fichiers à imprimer.");
-  return { project, name: spec.name || project.name, primary: spec.theme.primary, demo: wantDemo };
+  const ctx = { project, name: spec.name || project.name, primary: spec.theme.primary, demo: wantDemo };
+  if (!wantDemo) {
+    if (shopCache.size > 200) shopCache.clear();
+    shopCache.set(slug, { at: Date.now(), ctx });
+  }
+  return ctx;
 }
 
 /** Informations publiques : nom, couleur, options proposées, coordonnées et tarifs fixés par l'imprimerie. */
@@ -44,6 +55,9 @@ export async function printInfo(ctx: PrintCtx) {
 }
 
 export type PrintStatus = { reference: string; statut: string; client: string; fichier_nom: string; copies: number; couleur: string; recto_verso: string; format: string; finition: string; prix: number | null; updated_at: string };
+
+/** Nettoyage des fichiers terminés : au plus une fois toutes les 10 minutes par imprimerie. */
+const lastPurge = new Map<string, number>();
 
 export async function submitPrint(ctx: PrintCtx, fields: Record<string, unknown>, file: File): Promise<{ reference: string; token: string }> {
   const parsed = parsePrintIntake(fields);
@@ -73,7 +87,11 @@ export async function submitPrint(ctx: PrintCtx, fields: Record<string, unknown>
     await db.storage.from(PRINT_BUCKET).remove([path]);
     throw new HttpError(500, "Enregistrement impossible. Réessayez.");
   }
-  void purgeFinished(ctx.project.id).catch(() => {});
+  const last = lastPurge.get(ctx.project.id) ?? 0;
+  if (Date.now() - last > 600_000) {
+    lastPurge.set(ctx.project.id, Date.now());
+    void purgeFinished(ctx.project.id).catch(() => {});
+  }
   return { reference, token };
 }
 

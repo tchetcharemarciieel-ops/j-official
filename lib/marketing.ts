@@ -143,6 +143,20 @@ const CONTENT: Record<string, Omit<SectorPage, "slug" | "template">> = {
     ],
     example: "Je veux gérer les rendez-vous et les clientes de mon salon de coiffure.",
   },
+  imprimerie: {
+    seoTitle: "Logiciel pour imprimerie et copy-shop : recevoir les fichiers par QR code",
+    seoDescription: "Vos clients envoient leur fichier depuis leur téléphone et choisissent leurs options d'impression : sans WhatsApp, sans application, sans enregistrer de numéro.",
+    headline: "Recevez les fichiers de vos clients sans WhatsApp",
+    subtitle: "Un QR code sur votre comptoir : le client envoie son fichier, indique ses options et suit l'avancement de son travail.",
+    audience: "Imprimeries, copy-shops, cybercafés, papeteries avec service d'impression",
+    benefits: [
+      { title: "Fichiers reçus au même endroit", text: "Plus de messages éparpillés : chaque fichier arrive avec le nom et le téléphone du client." },
+      { title: "Options choisies par le client", text: "Copies, noir et blanc ou couleur, recto-verso, format, finition." },
+      { title: "Suivi par statut", text: "Reçu, en impression, prêt, retiré : le client suit son travail avec son numéro." },
+      { title: "Chiffre d'affaires", text: "Montant des travaux et répartition par statut sur le tableau de bord." },
+    ],
+    example: "Je veux que mes clients m'envoient leurs fichiers à imprimer par QR code, avec leurs options.",
+  },
   interne: {
     seoTitle: "Logiciel de suivi d'équipe et de projets pour PME",
     seoDescription: "Personnel, tâches, échéances et dépenses internes pour PME, ONG et indépendants.",

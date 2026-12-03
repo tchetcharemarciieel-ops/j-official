@@ -14,6 +14,7 @@ export const SECTORS: Record<string, { label: string; keywords: string[]; module
   hotel: { label: "Hôtel", keywords: ["hotel", "auberge", "chambre", "residence", "sejour"], modules: ["chambres", "reservations", "clients", "depenses"], color: "#14b8a6", icon: "🏨" },
   immobilier: { label: "Immobilier", keywords: ["immobilier", "agence", "locataire", "loyer", "appartement", "bail"], modules: ["biens", "locataires", "paiements"], color: "#6366f1", icon: "🏠" },
   transport: { label: "Transport", keywords: ["transport", "livraison", "colis", "taxi", "logistique", "chauffeur"], modules: ["livraisons", "vehicules", "employes", "depenses"], color: "#ef4444", icon: "🚚" },
+  imprimerie: { label: "Imprimerie", keywords: ["imprimerie", "impression", "imprimer", "photocopie", "reprographie", "copy shop", "copyshop", "reliure", "plastification", "cybercafe"], modules: ["impressions", "clients", "depenses", "produits"], color: "#16a34a", icon: "🖨️" },
   interne: { label: "Gestion interne", keywords: ["personnel", "employe", "projet", "tache", "equipe", "pme"], modules: ["employes", "taches"], color: "#64748b", icon: "🗂️" },
 };
 

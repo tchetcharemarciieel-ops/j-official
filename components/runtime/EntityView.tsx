@@ -10,6 +10,7 @@ import { ago } from "@/lib/dashboard-stats";
 import { kindOf } from "@/lib/module-kinds";
 import type { AppSpec, Entity, Field, Role } from "@/lib/spec";
 import { RecordForm } from "./RecordForm";
+import { PrintDesk } from "./PrintDesk";
 import type { Rec, useAppData } from "./useAppData";
 
 type Data = ReturnType<typeof useAppData>;
@@ -155,6 +156,7 @@ export function EntityView({ spec, entity, role, data, notify, openRecordId, sta
 
   return (
     <div className="print-area">
+      {entity.key === "impressions" && <PrintDesk mode={mode} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white text-xl shadow-sm ring-1 ring-slate-200" aria-hidden>{entity.icon}</span>
@@ -368,6 +370,10 @@ function DetailSheet({ spec, entity, rec, records, display, titleOf, projectId, 
                   <dd className="mt-0.5 break-words font-medium text-slate-900">{f.type === "phone" && rec.data[f.key] ? <a className="underline" href={`tel:${String(rec.data[f.key])}`}>{String(rec.data[f.key])}</a> : f.type === "email" && rec.data[f.key] ? <a className="underline" href={`mailto:${String(rec.data[f.key])}`}>{String(rec.data[f.key])}</a> : display(f.key, rec.data[f.key]) || "—"}</dd>
                 </div>
               ))}
+              {entity.key === "impressions" && mode === "live" && projectId && typeof rec.data.fichier_chemin === "string" && (
+                <div className="col-span-2"><a href={`/api/apps/${projectId}/impressions/${rec.id}/fichier`} className="btn btn-primary w-full">Télécharger le fichier à imprimer</a></div>
+              )}
+              {entity.key === "impressions" && rec.data.fichier_supprime === true && <p className="col-span-2 text-xs text-slate-500">Le fichier a été supprimé automatiquement après le retrait du travail.</p>}
             </dl>
           )}
           {tab === "interactions" && (inter.length === 0 ? <p className="text-sm text-slate-600">Aucune interaction pour l&apos;instant : les fiches des autres modules liées à celle-ci (ventes, commandes, rendez-vous…) apparaîtront ici.</p> : (

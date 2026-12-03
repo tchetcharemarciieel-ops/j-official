@@ -83,6 +83,7 @@ export function layoutForSector(sector: string): WorkspaceLayout {
 
 export function kindForEntity(e: Entity, layout: WorkspaceLayout): StationKind {
   if (has(e, /vente|paiement|encaiss|factur|caisse|recette/)) return "cashier";
+  if (has(e, /impression/)) return "counter";
   if (has(e, /commande/)) return layout === "restaurant" ? "kitchen" : "counter";
   if (has(e, /produit|stock|article|medicament|piece|inventaire|marchandise/)) return "stock";
   if (has(e, /reparation|intervention|entretien/)) return "repair_bay";

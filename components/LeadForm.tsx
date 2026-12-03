@@ -4,7 +4,7 @@ import { CircleCheck } from "lucide-react";
 import { useState } from "react";
 import { STATIC_SITE } from "@/lib/site-mode";
 
-const SECTORS = ["Restauration", "Commerce / boutique", "Garage", "Pharmacie", "École", "Hôtel", "Immobilier", "Transport / livraison", "Salon / services", "PME / gestion interne", "Autre"];
+const SECTORS = ["Restauration", "Commerce / boutique", "Garage", "Pharmacie", "École", "Hôtel", "Immobilier", "Transport / livraison", "Salon / services", "Imprimerie / copy-shop", "PME / gestion interne", "Autre"];
 
 /** Formulaire « Demander une démonstration » : la demande arrive dans l'administration. */
 export function LeadForm({ source, defaultSector = "" }: { source: string; defaultSector?: string }) {

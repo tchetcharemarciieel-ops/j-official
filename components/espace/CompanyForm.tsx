@@ -8,7 +8,7 @@ import { api, ApiError } from "@/lib/fetcher";
 
 type Values = { full_name: string; company_name: string; company_logo_url: string; company_sector: string; company_phone: string; company_email: string; company_address: string };
 
-const SECTORS = ["Restauration", "Commerce / boutique", "Garage", "Pharmacie", "École", "Hôtel", "Immobilier", "Transport / livraison", "Salon / services", "PME / gestion interne", "ONG / association", "Autre"];
+const SECTORS = ["Restauration", "Commerce / boutique", "Garage", "Pharmacie", "École", "Hôtel", "Immobilier", "Transport / livraison", "Salon / services", "Imprimerie / copy-shop", "PME / gestion interne", "ONG / association", "Autre"];
 
 export function CompanyForm({ initial }: { initial: Values }) {
   const router = useRouter();

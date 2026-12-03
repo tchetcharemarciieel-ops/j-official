@@ -2,7 +2,7 @@
 
 import { FileUp, Loader2 } from "lucide-react";
 import { useRef, useState } from "react";
-import { PRINT_EXTENSIONS, PRINT_MAX_BYTES } from "@/lib/print/model";
+import { PRINT_EXTENSIONS, PRINT_MAX_BYTES, printMoney, type PrintCurrency } from "@/lib/print/model";
 
 type Options = { couleur: readonly string[]; recto_verso: readonly string[]; format: readonly string[]; finition: readonly string[] };
 
@@ -19,8 +19,11 @@ function Choice({ name, value, options, onChange }: { name: string; value: strin
   );
 }
 
+export type PrintShopInfo = { name: string; primary: string; options: Options; demo: boolean; adresse: string; telephone: string; devise: PrintCurrency; prix_nb: number | null; prix_couleur: number | null; message: string; logo: string | null };
+
 /** Formulaire public de l'imprimerie : un fichier, quelques options, un n° de travail à la fin. */
-export function PrintUpload({ slug, name, primary, options }: { slug: string; name: string; primary: string; options: Options }) {
+export function PrintUpload({ slug, info }: { slug: string; info: PrintShopInfo }) {
+  const { name, primary, options, demo } = info;
   const [f, setF] = useState({ client: "", telephone: "", copies: 1, couleur: options.couleur[0]!, recto_verso: options.recto_verso[0]!, format: options.format[0]!, finition: options.finition[0]!, note: "" });
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -46,6 +49,7 @@ export function PrintUpload({ slug, name, primary, options }: { slug: string; na
     setProgress(0);
     const body = new FormData();
     for (const [k, v] of Object.entries(f)) body.append(k, String(v));
+    if (demo) body.append("apercu", "1");
     body.append("fichier", file);
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `/api/public/f/${slug}`);
@@ -54,7 +58,7 @@ export function PrintUpload({ slug, name, primary, options }: { slug: string; na
     xhr.onload = () => {
       let r: { token?: string; error?: string } = {};
       try { r = JSON.parse(xhr.responseText); } catch { /* réponse illisible */ }
-      if (xhr.status === 200 && r.token) { window.location.href = `/f/${slug}/suivi/${r.token}?nouveau=1`; return; }
+      if (xhr.status === 200 && r.token) { window.location.href = `/f/${slug}/suivi/${r.token}?nouveau=1${demo ? "&apercu=1" : ""}`; return; }
       setProgress(null);
       setError(r.error ?? "Envoi impossible pour le moment. Réessayez.");
     };
@@ -64,9 +68,15 @@ export function PrintUpload({ slug, name, primary, options }: { slug: string; na
   const busy = progress !== null;
   return (
     <main className="mx-auto min-h-dvh max-w-lg bg-slate-50 px-4 pb-10 pt-6" style={{ ["--print-primary" as string]: primary }}>
+      {demo && <p className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-center text-sm text-amber-900">Mode test : seul vous, connecté, pouvez envoyer ici. Les travaux de test sont séparés de vos vrais travaux. Publiez le logiciel pour que vos clients puissent envoyer leurs fichiers.</p>}
+      {info.logo && /* eslint-disable-next-line @next/next/no-img-element */ <img src={info.logo} alt="" className="mx-auto mb-2 h-14 w-14 rounded-xl object-cover" />}
       <p className="text-center text-sm font-semibold uppercase tracking-wide" style={{ color: primary }}>🖨️ {name}</p>
       <h1 className="mt-1 text-center text-2xl font-bold text-slate-900">Envoyez votre fichier à imprimer</h1>
-      <p className="mt-1 text-center text-sm text-slate-600">Sans WhatsApp, sans application, sans enregistrer de numéro.</p>
+      <p className="mt-1 text-center text-sm text-slate-600">{info.message || "Sans WhatsApp, sans application, sans enregistrer de numéro."}</p>
+      {(info.prix_nb !== null || info.prix_couleur !== null) && (
+        <p className="mt-2 text-center text-xs text-slate-600">Tarif par page :{info.prix_nb !== null && <> noir et blanc {printMoney(info.prix_nb, info.devise)}</>}{info.prix_nb !== null && info.prix_couleur !== null && " · "}{info.prix_couleur !== null && <>couleur {printMoney(info.prix_couleur, info.devise)}</>}</p>
+      )}
+      {(info.adresse || info.telephone) && <p className="mt-1 text-center text-xs text-slate-500">{[info.adresse, info.telephone].filter(Boolean).join(" · ")}</p>}
       <form onSubmit={send} className="mt-6 space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div>
           <span className={label}>1. Votre fichier</span>

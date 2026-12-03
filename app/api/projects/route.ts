@@ -17,6 +17,8 @@ import { TRANSPORT_TYPES, TRANSPORT_TYPE_IDS, CURRENCIES as TR_CURRENCIES, defau
 import { transportSpec } from "@/lib/transport/spec";
 import { SCHOOL_TYPES, SCHOOL_TYPE_IDS, SYSTEM_IDS, CURRENCIES as EC_CURRENCIES, DEFAULT_LEVELS, defaultSettings as ecoleDefaults, entityKey as ecoleKey, defaultMentions, type SchoolType } from "@/lib/ecole/model";
 import { ecoleSpec } from "@/lib/ecole/spec";
+import { printSpec } from "@/lib/print/spec";
+import { PRINT_CURRENCIES, PRINT_SETTINGS_ENTITY } from "@/lib/print/model";
 import { SHOP_TYPE_IDS, SHOP_TYPES, defaultSettings, entityKey, type ShopType } from "@/lib/shop/model";
 
 const bureauInput = z.object({
@@ -61,7 +63,17 @@ const ecoleInput = z.object({
   currency: z.enum(Object.keys(EC_CURRENCIES) as [string, ...string[]]).default("XAF"),
   logo: z.string().max(380_000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/).nullish(),
 });
+const printInput = z.object({
+  name: z.string().trim().min(2).max(80),
+  adresse: z.string().trim().max(200).default(""),
+  telephone: z.string().trim().max(30).default(""),
+  devise: z.enum(Object.keys(PRINT_CURRENCIES) as [string, ...string[]]).default("XAF"),
+  prix_nb: z.number().min(0).max(1_000_000).nullish(),
+  prix_couleur: z.number().min(0).max(1_000_000).nullish(),
+  logo: z.string().max(200_000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/).nullish(),
+});
 const body = z.union([
+  z.object({ imprimerie: printInput }),
   z.object({ ecole: ecoleInput }),
   z.object({ transport: transportInput }),
   z.object({ bureau: bureauInput }),
@@ -91,7 +103,13 @@ export const POST = route(async (req) => {
   const bureau = "bureau" in input ? input.bureau : null;
   const transport = "transport" in input ? input.transport : null;
   const ecole = "ecole" in input ? input.ecole : null;
-  if ("ecole" in input) {
+  const imprimerie = "imprimerie" in input ? input.imprimerie : null;
+  if ("imprimerie" in input) {
+    spec = printSpec(input.imprimerie.name);
+    problem = "MiniSoft Imprimerie : fichiers reçus par QR code, options d'impression, suivi et retrait.";
+    diagnosis = null;
+    sector = "Imprimerie";
+  } else if ("ecole" in input) {
     spec = ecoleSpec(input.ecole.name, input.ecole.school_type as SchoolType);
     problem = "MiniSoft École : gestion scolaire (inscriptions, notes, bulletins, présences, finances, parents).";
     diagnosis = null;
@@ -136,6 +154,11 @@ export const POST = route(async (req) => {
   if (error || !project) throw new HttpError(500, "Création du projet impossible.");
   await db.from("project_members").insert({ project_id: project.id, user_id: profile.id, role: "owner" });
   await audit("project.created", { projectId: project.id, actorId: profile.id, details: { templateId, slug, ...(shopType ? { module: "shop", type: shopType } : {}) } });
+  if (imprimerie) {
+    // Réglages de départ (adresse, tarifs, logo), pour les données réelles et pour les données de test.
+    const base = { adresse: imprimerie.adresse, telephone: imprimerie.telephone, devise: imprimerie.devise, prix_nb: imprimerie.prix_nb ?? null, prix_couleur: imprimerie.prix_couleur ?? null, message: "", logo: imprimerie.logo ?? null };
+    await db.from("records").insert([false, true].map((demo) => ({ project_id: project.id, entity: PRINT_SETTINGS_ENTITY, data: base, is_demo: demo, created_by: profile.id, updated_by: profile.id })));
+  }
   if (ecole) {
     // Configuration saisie à la création : paramètres de l'établissement, année scolaire en cours et niveaux.
     for (const demo of [false, true]) {

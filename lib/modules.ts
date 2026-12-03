@@ -82,6 +82,7 @@ export const MODULES: Module[] = [
       f("telephone", "Téléphone", "phone"),
       f("fichier_nom", "Fichier", "text"),
       f("copies", "Copies", "number"),
+      f("pages", "Pages (par copie)", "number", hidden),
       f("couleur", "Couleur", "select", { options: ["Noir et blanc", "Couleur"] }),
       f("recto_verso", "Impression", "select", { options: ["Recto seul", "Recto-verso"], showInTable: false }),
       f("format", "Format", "select", { options: ["A4", "A3", "A5", "Autre"], showInTable: false }),

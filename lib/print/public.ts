@@ -1,34 +1,47 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { HttpError, publishedSpec, type ProjectRow } from "../access";
+import { HttpError, draftSpec, getAccess, publishedSpec, type ProjectRow } from "../access";
 import { adminClient } from "../supabase/admin";
 import { projectLocked } from "../unlock";
-import { PRINT_BUCKET, PRINT_KEEP_DAYS, PRINT_OPTIONS, checkFileMeta, matchesSignature, newPrintReference, parsePrintIntake, safeFileName } from "./model";
+import { PRINT_BUCKET, PRINT_KEEP_DAYS, PRINT_OPTIONS, PRINT_SETTINGS_ENTITY, checkFileMeta, printSettings, matchesSignature, newPrintReference, parsePrintIntake, safeFileName } from "./model";
 
 /**
  * Réception publique des fichiers d'une imprimerie (QR code). Aucune session client : le client reçoit un
  * n° de travail et un lien de suivi secret. Les fichiers vont dans un espace de stockage privé ; seul
  * l'imprimeur connecté les télécharge, par un lien temporaire. Les écritures se font au nom du propriétaire.
  */
-export type PrintCtx = { project: ProjectRow; name: string; primary: string };
+export type PrintCtx = { project: ProjectRow; name: string; primary: string; demo: boolean };
 
 const CONTENT_TYPES: Record<string, string> = {
   pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", txt: "text/plain", doc: "application/msword", xls: "application/vnd.ms-excel", ppt: "application/vnd.ms-powerpoint",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", odt: "application/vnd.oasis.opendocument.text",
 };
 
-export async function publicPrintShop(slug: string): Promise<PrintCtx> {
+/**
+ * Imprimerie par son adresse publique. `wantDemo` : test avant publication, réservé au propriétaire et aux
+ * administrateurs connectés ; les travaux envoyés sont alors des données de test, séparées des données réelles.
+ */
+export async function publicPrintShop(slug: string, wantDemo = false): Promise<PrintCtx> {
   if (!/^[a-z0-9][a-z0-9-]{2,60}$/.test(slug)) throw new HttpError(404, "Imprimerie introuvable.");
   const { data } = await adminClient().from("projects").select("*").eq("slug", slug).maybeSingle();
   const project = data as ProjectRow | null;
   if (!project) throw new HttpError(404, "Imprimerie introuvable.");
-  if (project.status === "suspended" || (await projectLocked(project))) throw new HttpError(423, "Cette imprimerie ne reçoit pas de fichiers pour le moment.");
-  const spec = publishedSpec(project);
+  if (wantDemo) {
+    const access = await getAccess(project.id).catch(() => null);
+    if (!access || (access.role !== "owner" && access.role !== "admin")) throw new HttpError(403, "Le test est réservé au propriétaire de l'imprimerie : connectez-vous avec son compte.");
+  }
+  if ((!wantDemo && project.status === "suspended") || (await projectLocked(project))) throw new HttpError(423, "Cette imprimerie ne reçoit pas de fichiers pour le moment.");
+  const spec = wantDemo ? (draftSpec(project) ?? publishedSpec(project)) : publishedSpec(project);
   if (!spec || !spec.entities.some((e) => e.key === "impressions")) throw new HttpError(404, "Ce logiciel ne reçoit pas de fichiers à imprimer.");
-  return { project, name: spec.name || project.name, primary: spec.theme.primary };
+  return { project, name: spec.name || project.name, primary: spec.theme.primary, demo: wantDemo };
 }
 
-export const printInfo = (ctx: PrintCtx) => ({ name: ctx.name, primary: ctx.primary, options: PRINT_OPTIONS });
+/** Informations publiques : nom, couleur, options proposées, coordonnées et tarifs fixés par l'imprimerie. */
+export async function printInfo(ctx: PrintCtx) {
+  const { data } = await adminClient().from("records").select("data").eq("project_id", ctx.project.id).eq("entity", PRINT_SETTINGS_ENTITY).eq("is_demo", ctx.demo).order("created_at").limit(1).maybeSingle();
+  const s = printSettings(data?.data as Record<string, unknown> | undefined);
+  return { name: ctx.name, primary: ctx.primary, options: PRINT_OPTIONS, demo: ctx.demo, adresse: s.adresse, telephone: s.telephone, devise: s.devise, prix_nb: s.prix_nb, prix_couleur: s.prix_couleur, message: s.message, logo: s.logo };
+}
 
 export type PrintStatus = { reference: string; statut: string; client: string; fichier_nom: string; copies: number; couleur: string; recto_verso: string; format: string; finition: string; prix: number | null; updated_at: string };
 
@@ -51,7 +64,7 @@ export async function submitPrint(ctx: PrintCtx, fields: Record<string, unknown>
     id,
     project_id: ctx.project.id,
     entity: "impressions",
-    is_demo: false,
+    is_demo: ctx.demo,
     created_by: ctx.project.owner_id,
     updated_by: ctx.project.owner_id,
     data: { ...parsed.data, reference, fichier_nom: name, fichier_chemin: path, fichier_taille: file.size, prix: null, statut: "Reçu", suivi: token, origine: "En ligne (QR)" },
@@ -67,7 +80,7 @@ export async function submitPrint(ctx: PrintCtx, fields: Record<string, unknown>
 /** Suivi par jeton secret : aucune donnée d'un autre client, aucun chemin de fichier. */
 export async function trackPrint(ctx: PrintCtx, token: string): Promise<PrintStatus | null> {
   if (!/^[A-Za-z0-9_-]{20,40}$/.test(token)) return null;
-  const { data } = await adminClient().from("records").select("data,updated_at").eq("project_id", ctx.project.id).eq("entity", "impressions").eq("is_demo", false).eq("data->>suivi", token).maybeSingle();
+  const { data } = await adminClient().from("records").select("data,updated_at").eq("project_id", ctx.project.id).eq("entity", "impressions").eq("is_demo", ctx.demo).eq("data->>suivi", token).maybeSingle();
   if (!data) return null;
   const d = data.data as Record<string, unknown>;
   return {
@@ -91,6 +104,14 @@ export async function purgeFinished(projectId: string) {
   const before = new Date(Date.now() - PRINT_KEEP_DAYS * 86400_000).toISOString();
   const { data } = await db.from("records").select("id,data").eq("project_id", projectId).eq("entity", "impressions").in("data->>statut", ["Retiré", "Annulé"]).lt("updated_at", before).not("data->>fichier_chemin", "is", null).limit(50);
   for (const r of data ?? []) {
+    const d = r.data as Record<string, unknown>;
+    if (typeof d.fichier_chemin !== "string") continue;
+    await db.storage.from(PRINT_BUCKET).remove([d.fichier_chemin]);
+    await db.from("records").update({ data: { ...d, fichier_chemin: null, fichier_supprime: true } }).eq("id", r.id).eq("project_id", projectId);
+  }
+  // Fichiers de test : supprimés après le même délai, quel que soit le statut.
+  const { data: tests } = await db.from("records").select("id,data").eq("project_id", projectId).eq("entity", "impressions").eq("is_demo", true).lt("updated_at", before).not("data->>fichier_chemin", "is", null).limit(50);
+  for (const r of tests ?? []) {
     const d = r.data as Record<string, unknown>;
     if (typeof d.fichier_chemin !== "string") continue;
     await db.storage.from(PRINT_BUCKET).remove([d.fichier_chemin]);

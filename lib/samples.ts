@@ -53,6 +53,7 @@ export function sampleValue(field: Field, i: number, entityKey = "", now = new D
       return `${field.label} ${i + 1}`;
     }
     case "longtext":
+      if (field.key === "logo") return "data:image/png;base64,iVBORw0KGgo=";
       return specific ? pick(specific, i) : i % 2 ? "RAS" : "À suivre la semaine prochaine.";
     case "number":
       if (field.key === "seuil") return 5;

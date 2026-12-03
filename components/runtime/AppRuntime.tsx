@@ -8,6 +8,7 @@ import { executePlan, planWithRules } from "@/lib/query";
 import { ROLE_LABELS, type AppSpec, type Role } from "@/lib/spec";
 import type { Row } from "@/lib/stats";
 import { useToast } from "@/components/Toaster";
+import { PrintApp } from "@/components/imprimerie/PrintApp";
 import { useAppData, type DataMode, type Rec } from "./useAppData";
 import { EntityView } from "./EntityView";
 import { usePrefs } from "./usePrefs";
@@ -34,7 +35,7 @@ type Answer = { answer: string; facts: string[]; period: string; basis: string; 
  * Moteur d'exécution : interprète une AppSpec avec des composants validés.
  * Toutes les actions passent par l'API, qui revérifie le rôle à chaque requête.
  */
-export function AppRuntime(props: { projectId: string; spec: AppSpec; mode: DataMode; role: Role; perms?: string[] | null; compact?: boolean }) {
+export function AppRuntime(props: { projectId: string; spec: AppSpec; mode: DataMode; role: Role; perms?: string[] | null; compact?: boolean; slug?: string }) {
   // MiniSoft Shop : module complet (caisse, stock, boutique en ligne…) à la place de l'interface générée.
   if (props.spec.module === "shop") {
     if (props.mode === "local") return <p className="p-6 text-sm text-slate-600">MiniSoft Shop demande un compte : créez votre boutique pour l&apos;essayer avec vos propres produits.</p>;
@@ -52,6 +53,7 @@ export function AppRuntime(props: { projectId: string; spec: AppSpec; mode: Data
     if (props.mode === "local") return <p className="p-6 text-sm text-slate-600">MiniSoft Bureau demande un compte : créez votre espace pour l&apos;essayer avec vos propres données.</p>;
     return <BureauApp projectId={props.projectId} mode={props.mode} />;
   }
+  if (props.spec.module === "imprimerie") return <PrintApp projectId={props.projectId} spec={props.spec} mode={props.mode} role={props.role} slug={props.slug} />;
   return <GeneratedRuntime {...props} />;
 }
 

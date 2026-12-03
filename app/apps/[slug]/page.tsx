@@ -89,11 +89,11 @@ export default async function PublishedApp({ params }: Props) {
     return (
       <>
         <div className="no-print flex flex-wrap items-center justify-center gap-3 bg-amber-100 px-4 py-2 text-center text-sm text-amber-900">
-          <span>Aperçu : ce logiciel n&apos;est pas encore publié. Les fiches saisies ici sont des données de démonstration, séparées des données réelles.</span>
+          <span>{draft.spec.module === "imprimerie" ? "Mode test : ce logiciel n'est pas encore publié. Vos essais sont séparés de vos vrais travaux." : "Aperçu : ce logiciel n'est pas encore publié. Les fiches saisies ici sont des données de démonstration, séparées des données réelles."}</span>
           <Link href={`/projets/${project.id}?onglet=publication`} className="rounded-lg bg-amber-900 px-3 py-1 text-xs font-semibold text-white">Publier mon logiciel</Link>
           <Link href={`/projets/${project.id}`} className="text-xs underline">Gérer le projet</Link>
         </div>
-        <AppRuntime projectId={project.id} spec={draft.spec} mode="demo" role={role} perms={perms} />
+        <AppRuntime projectId={project.id} spec={draft.spec} mode="demo" role={role} perms={perms} slug={project.slug} />
       </>
     );
   }
@@ -104,7 +104,7 @@ export default async function PublishedApp({ params }: Props) {
   return (
     <>
       {project.status === "suspended" && <p className="no-print bg-red-600 px-4 py-2 text-center text-sm text-white">Publication suspendue : seuls le propriétaire et les administrateurs y ont accès.</p>}
-      <AppRuntime projectId={project.id} spec={spec.spec} mode="live" role={role} perms={perms} />
+      <AppRuntime projectId={project.id} spec={spec.spec} mode="live" role={role} perms={perms} slug={project.slug} />
     </>
   );
 }

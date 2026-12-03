@@ -10,8 +10,9 @@ type Ctx = { params: Promise<{ slug: string }> };
 export const GET = route(async (req, { params }: Ctx) => {
   const { slug } = await params;
   if (limited(`print-track:${clientIp(req)}`, 60)) throw new HttpError(429, "Trop de requêtes.");
-  const ctx = await publicPrintShop(slug);
-  const status = await trackPrint(ctx, new URL(req.url).searchParams.get("t") ?? "");
+  const sp = new URL(req.url).searchParams;
+  const ctx = await publicPrintShop(slug, sp.get("apercu") === "1");
+  const status = await trackPrint(ctx, sp.get("t") ?? "");
   if (!status) throw new HttpError(404, "Travail introuvable.");
-  return NextResponse.json({ name: ctx.name, primary: ctx.primary, job: status }, { headers: { "cache-control": "no-store" } });
+  return NextResponse.json({ name: ctx.name, primary: ctx.primary, demo: ctx.demo, job: status }, { headers: { "cache-control": "no-store" } });
 });

@@ -35,7 +35,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { submitPrint, trackPrint, type PrintCtx } from "@/lib/print/public";
 
-const ctx = { project: { id: "p1", owner_id: "owner-1" }, name: "Copy Bangui", primary: "#16a34a" } as unknown as PrintCtx;
+const ctx = { project: { id: "p1", owner_id: "owner-1" }, name: "Copy Bangui", primary: "#16a34a", demo: false } as unknown as PrintCtx;
 const pdf = (name = "cv.pdf") => new File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34])], name, { type: "application/pdf" });
 
 beforeEach(() => { stored.clear(); rows.length = 0; failInsert = false; });

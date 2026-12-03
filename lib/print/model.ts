@@ -97,3 +97,77 @@ export function parsePrintIntake(input: Record<string, unknown>): { ok: true; da
     },
   };
 }
+
+/* ───────────── Réglages, prix et rapports de l'imprimerie ───────────── */
+
+export const PRINT_SETTINGS_ENTITY = "reglages";
+export const PRINT_CURRENCIES = {
+  XAF: { label: "FCFA", name: "Franc CFA (XAF)", decimals: 0 },
+  XOF: { label: "FCFA", name: "Franc CFA (XOF)", decimals: 0 },
+  EUR: { label: "€", name: "Euro", decimals: 2 },
+  USD: { label: "$", name: "Dollar américain", decimals: 2 },
+  CDF: { label: "FC", name: "Franc congolais", decimals: 0 },
+  GNF: { label: "GNF", name: "Franc guinéen", decimals: 0 },
+} as const;
+export type PrintCurrency = keyof typeof PRINT_CURRENCIES;
+
+export type PrintSettings = { adresse: string; telephone: string; devise: PrintCurrency; prix_nb: number | null; prix_couleur: number | null; message: string; logo: string | null };
+
+const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null);
+const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/** Réglages lus d'une fiche (valeurs par défaut si la fiche n'existe pas encore ou est incomplète). */
+export function printSettings(data: Record<string, unknown> | null | undefined): PrintSettings {
+  const d = data ?? {};
+  const logo = typeof d.logo === "string" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(d.logo) && d.logo.length < 200_000 ? d.logo : null;
+  return {
+    adresse: str(d.adresse, 200),
+    telephone: str(d.telephone, 30),
+    devise: typeof d.devise === "string" && d.devise in PRINT_CURRENCIES ? (d.devise as PrintCurrency) : "XAF",
+    prix_nb: num(d.prix_nb),
+    prix_couleur: num(d.prix_couleur),
+    message: str(d.message, 300),
+    logo,
+  };
+}
+
+export function printMoney(n: number | null | undefined, code: PrintCurrency = "XAF"): string {
+  if (n === null || n === undefined || !Number.isFinite(n)) return "—";
+  const c = PRINT_CURRENCIES[code] ?? PRINT_CURRENCIES.XAF;
+  const v = c.decimals ? n.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(n).toLocaleString("fr-FR");
+  return `${v.replace(/[\u202f\u00a0]/g, " ")} ${c.label}`;
+}
+
+/** Prix conseillé : pages × copies × tarif de la page (noir et blanc ou couleur). Vide si une donnée manque. */
+export function suggestPrice(job: { pages?: unknown; copies?: unknown; couleur?: unknown }, s: Pick<PrintSettings, "prix_nb" | "prix_couleur">): number | null {
+  const pages = Number(job.pages);
+  const copies = Number(job.copies ?? 1);
+  const rate = job.couleur === "Couleur" ? s.prix_couleur : s.prix_nb;
+  if (!Number.isFinite(pages) || pages < 1 || !Number.isFinite(copies) || copies < 1 || rate === null) return null;
+  return Math.round(pages * copies * rate * 100) / 100;
+}
+
+export type PrintJob = { id: string; data: Record<string, unknown>; created_at: string; updated_at: string };
+
+/** Chiffres de l'imprimerie : travaux par statut, recettes des travaux prêts ou retirés, dépenses, résultat. */
+export function printReport(jobs: PrintJob[], expenses: { data: Record<string, unknown> }[], now = new Date()) {
+  const byStatus: Record<string, number> = Object.fromEntries(PRINT_STATUSES.map((x) => [x, 0]));
+  let revenue = 0;
+  let pending = 0;
+  let today = 0;
+  const day = now.toISOString().slice(0, 10);
+  const perDay: Record<string, number> = {};
+  for (let i = 6; i >= 0; i--) perDay[new Date(now.getTime() - i * 86400_000).toISOString().slice(0, 10)] = 0;
+  for (const j of jobs) {
+    const st = String(j.data.statut ?? "Reçu");
+    byStatus[st] = (byStatus[st] ?? 0) + 1;
+    const price = num(j.data.prix) ?? 0;
+    if (st === "Prêt" || st === "Retiré") revenue += price;
+    if (st === "Prêt") pending += price;
+    const created = j.created_at.slice(0, 10);
+    if (created === day) today++;
+    if (created in perDay) perDay[created]! += 1;
+  }
+  const spent = expenses.reduce((a, e) => a + (num(e.data.montant) ?? 0), 0);
+  return { byStatus, revenue, spent, result: revenue - spent, unpaidReady: pending, today, perDay, total: jobs.length };
+}

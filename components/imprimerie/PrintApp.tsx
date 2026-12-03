@@ -1,0 +1,256 @@
+"use client";
+
+import { BarChart3, Download, FileText, Loader2, Phone, Plus, Printer, Settings2, Users, Wallet, Package } from "lucide-react";
+import { useMemo, useState } from "react";
+import { useToast } from "@/components/Toaster";
+import { EntityView } from "@/components/runtime/EntityView";
+import { useAppData, type DataMode, type Rec } from "@/components/runtime/useAppData";
+import { PRINT_OPTIONS, PRINT_SETTINGS_ENTITY, PRINT_STATUSES, newPrintReference, printMoney, printReport, printSettings, suggestPrice } from "@/lib/print/model";
+import type { AppSpec, Role } from "@/lib/spec";
+import { PrintQr } from "./PrintQr";
+import { PrintSettingsForm } from "./PrintSettingsForm";
+
+type TabId = "travaux" | "clients" | "depenses" | "stock" | "rapports" | "reglages";
+const TABS: [TabId, string, typeof Printer][] = [
+  ["travaux", "Travaux", Printer],
+  ["clients", "Clients", Users],
+  ["depenses", "Dépenses", Wallet],
+  ["stock", "Stock", Package],
+  ["rapports", "Rapports", BarChart3],
+  ["reglages", "Réglages", Settings2],
+];
+const NEXT: Record<string, [string, string]> = { Reçu: ["En impression", "Lancer l'impression"], "En impression": ["Prêt", "Marquer prêt"], Prêt: ["Retiré", "Marquer retiré"] };
+const TONE: Record<string, string> = { Reçu: "bg-blue-50 text-blue-700", "En impression": "bg-amber-50 text-amber-800", Prêt: "bg-emerald-50 text-emerald-700", Retiré: "bg-slate-100 text-slate-600", Annulé: "bg-red-50 text-red-700" };
+const ACTIVE = ["Reçu", "En impression", "Prêt"];
+
+const chip = (on: boolean) => `inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-medium ${on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`;
+
+/**
+ * MiniSoft Imprimerie : QR code de réception, travaux par statut, clients, dépenses, stock, rapports et réglages.
+ * Les données passent par les mêmes API sécurisées que les autres logiciels (rôles et permissions revérifiés par le serveur).
+ */
+export function PrintApp({ projectId, spec, mode, role, slug }: { projectId: string; spec: AppSpec; mode: DataMode; role: Role; slug?: string }) {
+  const notify = useToast();
+  const data = useAppData(projectId, mode, spec);
+  const [tab, setTab] = useState<TabId>("travaux");
+  const jobs = useMemo(() => data.records.impressions ?? [], [data.records.impressions]);
+  const settingsRec = (data.records[PRINT_SETTINGS_ENTITY] ?? [])[0];
+  const settings = useMemo(() => printSettings(settingsRec?.data), [settingsRec]);
+  const entity = (k: string) => spec.entities.find((e) => e.key === k);
+  const test = mode !== "live";
+
+  if (mode === "local") return <p className="p-6 text-sm text-slate-600">MiniSoft Imprimerie demande un compte : créez votre imprimerie pour recevoir de vrais fichiers par QR code.</p>;
+
+  return (
+    <div className="bg-slate-50 pb-6">
+      <header className="flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3">
+        {settings.logo ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={settings.logo} alt="" className="h-10 w-10 rounded-xl object-cover" /> : <span className="flex h-10 w-10 items-center justify-center rounded-xl text-lg" style={{ background: `${spec.theme.primary}22` }} aria-hidden>🖨️</span>}
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-base font-bold text-slate-900">{spec.name}</h1>
+          <p className="truncate text-xs text-slate-500">{[settings.adresse, settings.telephone].filter(Boolean).join(" · ") || "Imprimerie et copy-shop"}</p>
+        </div>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${test ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>{test ? "Test" : "En ligne"}</span>
+      </header>
+      <nav aria-label="Sections" className="sticky top-0 z-10 flex gap-2 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2">
+        {TABS.map(([id, label, Icon]) => (
+          <button key={id} type="button" onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined} className={chip(tab === id)}><Icon className="h-4 w-4" aria-hidden />{label}</button>
+        ))}
+      </nav>
+      <div className="space-y-4 p-4">
+        {data.error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{data.error}</p>}
+        {data.loading && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Chargement…</p>}
+        {tab === "travaux" && <Jobs projectId={projectId} mode={mode} jobs={jobs} data={data} settings={settings} slug={slug} name={spec.name} test={test} notify={notify} />}
+        {(tab === "clients" || tab === "depenses" || tab === "stock") && (() => {
+          const e = entity(tab === "stock" ? "produits" : tab);
+          return e ? <EntityView key={e.key} spec={spec} entity={e} role={role} data={data} notify={notify} projectId={projectId} mode={mode} /> : <p className="text-sm text-slate-600">Cette section n&apos;existe pas dans ce logiciel.</p>;
+        })()}
+        {tab === "rapports" && <Reports jobs={jobs} expenses={data.records.depenses ?? []} settings={settings} />}
+        {tab === "reglages" && <PrintSettingsForm settings={settings} rec={settingsRec} data={data} notify={notify} />}
+      </div>
+    </div>
+  );
+}
+
+type Data = ReturnType<typeof useAppData>;
+
+function Stat({ label, value, tone }: { label: string; value: string | number; tone?: string }) {
+  return <div className="rounded-2xl border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">{label}</p><p className={`mt-0.5 text-2xl font-bold ${tone ?? "text-slate-900"}`}>{value}</p></div>;
+}
+
+function Jobs({ projectId, mode, jobs, data, settings, slug, name, test, notify }: { projectId: string; mode: DataMode; jobs: Rec[]; data: Data; settings: ReturnType<typeof printSettings>; slug?: string; name: string; test: boolean; notify: (k: "success" | "error" | "info", m: string) => void }) {
+  const [filter, setFilter] = useState<string>("actifs");
+  const [adding, setAdding] = useState(false);
+  const rep = useMemo(() => printReport(jobs.map((j) => ({ id: j.id, data: j.data, created_at: j.created_at, updated_at: j.updated_at })), []), [jobs]);
+  const shown = jobs.filter((j) => (filter === "actifs" ? ACTIVE.includes(String(j.data.statut ?? "Reçu")) : filter === "tous" ? true : j.data.statut === filter));
+  return (
+    <>
+      <PrintQr slug={slug} name={name} test={test} />
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Stat label="Reçus à traiter" value={rep.byStatus["Reçu"] ?? 0} tone="text-blue-700" />
+        <Stat label="En impression" value={rep.byStatus["En impression"] ?? 0} tone="text-amber-700" />
+        <Stat label="Prêts à retirer" value={rep.byStatus["Prêt"] ?? 0} tone="text-emerald-700" />
+        <Stat label="Reçus aujourd'hui" value={rep.today} />
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-base font-semibold text-slate-900">Travaux d&apos;impression</h2>
+        <button type="button" onClick={() => setAdding((v) => !v)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-sm font-semibold text-white hover:bg-emerald-700"><Plus className="h-4 w-4" aria-hidden />Au comptoir</button>
+      </div>
+      {adding && <CounterForm data={data} settings={settings} onDone={() => setAdding(false)} notify={notify} />}
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4" role="group" aria-label="Filtrer les travaux">
+        <button type="button" className={chip(filter === "actifs")} onClick={() => setFilter("actifs")}>À traiter ({ACTIVE.reduce((a, s) => a + (rep.byStatus[s] ?? 0), 0)})</button>
+        {PRINT_STATUSES.map((s) => <button key={s} type="button" className={chip(filter === s)} onClick={() => setFilter(s)}>{s} ({rep.byStatus[s] ?? 0})</button>)}
+        <button type="button" className={chip(filter === "tous")} onClick={() => setFilter("tous")}>Tous ({jobs.length})</button>
+      </div>
+      {shown.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
+          <Printer className="mx-auto h-8 w-8 text-slate-400" aria-hidden />
+          <p className="mt-2 font-medium text-slate-900">Aucun travail ici pour l&apos;instant</p>
+          <p className="mt-1 text-sm text-slate-600">Scannez le QR code avec un téléphone et envoyez un fichier pour voir comment il arrive, ou ajoutez un travail « Au comptoir ».</p>
+        </div>
+      ) : (
+        <ul className="space-y-3">{shown.map((j) => <li key={j.id}><JobCard job={j} projectId={projectId} mode={mode} data={data} settings={settings} notify={notify} /></li>)}</ul>
+      )}
+    </>
+  );
+}
+
+function CounterForm({ data, settings, onDone, notify }: { data: Data; settings: ReturnType<typeof printSettings>; onDone: () => void; notify: (k: "success" | "error" | "info", m: string) => void }) {
+  const [f, setF] = useState({ client: "", telephone: "", copies: "1", pages: "", couleur: "Noir et blanc" });
+  const [busy, setBusy] = useState(false);
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const copies = Math.max(1, Math.round(Number(f.copies) || 1));
+      const pages = f.pages ? Math.max(1, Math.round(Number(f.pages))) : undefined;
+      const base = { client: f.client.trim(), telephone: f.telephone.trim() || undefined, copies, pages, couleur: f.couleur, recto_verso: "Recto seul", format: "A4", finition: "Aucune", statut: "Reçu", origine: "Comptoir", reference: newPrintReference() };
+      const prix = suggestPrice({ pages, copies, couleur: f.couleur }, settings);
+      await data.create("impressions", Object.fromEntries(Object.entries({ ...base, prix: prix ?? undefined }).filter(([, v]) => v !== undefined)));
+      notify("success", "Travail ajouté.");
+      onDone();
+    } catch (err) {
+      notify("error", err instanceof Error ? err.message : "Ajout impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const inp = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base";
+  return (
+    <form onSubmit={save} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
+      <label className="block"><span className="mb-1 block text-sm font-medium text-slate-800">Client *</span><input className={inp} value={f.client} onChange={(e) => setF({ ...f, client: e.target.value })} required minLength={2} maxLength={80} autoFocus /></label>
+      <label className="block"><span className="mb-1 block text-sm font-medium text-slate-800">Téléphone</span><input className={inp} type="tel" inputMode="tel" value={f.telephone} onChange={(e) => setF({ ...f, telephone: e.target.value })} maxLength={20} /></label>
+      <label className="block"><span className="mb-1 block text-sm font-medium text-slate-800">Copies</span><input className={inp} inputMode="numeric" value={f.copies} onChange={(e) => setF({ ...f, copies: e.target.value.replace(/\D/g, "") })} /></label>
+      <label className="block"><span className="mb-1 block text-sm font-medium text-slate-800">Pages par copie</span><input className={inp} inputMode="numeric" value={f.pages} onChange={(e) => setF({ ...f, pages: e.target.value.replace(/\D/g, "") })} placeholder="Pour calculer le prix" /></label>
+      <div className="sm:col-span-2" role="radiogroup" aria-label="Couleur">
+        {PRINT_OPTIONS.couleur.map((o) => <button key={o} type="button" role="radio" aria-checked={f.couleur === o} onClick={() => setF({ ...f, couleur: o })} className={`mr-2 ${chip(f.couleur === o)}`}>{o}</button>)}
+      </div>
+      <div className="flex gap-2 sm:col-span-2">
+        <button disabled={busy || f.client.trim().length < 2} className="min-h-10 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Ajout…" : "Ajouter le travail"}</button>
+        <button type="button" onClick={onDone} className="min-h-10 rounded-xl border border-slate-200 px-4 text-sm text-slate-700">Annuler</button>
+      </div>
+    </form>
+  );
+}
+
+function JobCard({ job, projectId, mode, data, settings, notify }: { job: Rec; projectId: string; mode: DataMode; data: Data; settings: ReturnType<typeof printSettings>; notify: (k: "success" | "error" | "info", m: string) => void }) {
+  const d = job.data as Record<string, unknown>;
+  const statut = String(d.statut ?? "Reçu");
+  const [busy, setBusy] = useState(false);
+  const [pages, setPages] = useState(d.pages === undefined || d.pages === null ? "" : String(d.pages));
+  const [prix, setPrix] = useState(typeof d.prix === "number" ? String(d.prix) : "");
+  async function patch(changes: Record<string, unknown>, ok?: string) {
+    setBusy(true);
+    try {
+      await data.update(job, changes);
+      if (ok) notify("success", ok);
+    } catch (e) {
+      notify("error", e instanceof Error ? e.message : "Modification impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const next = NEXT[statut];
+  const hasFile = typeof d.fichier_chemin === "string";
+  const options = [d.copies ? `${d.copies} copie${Number(d.copies) > 1 ? "s" : ""}` : "", d.couleur, d.recto_verso, d.format, d.finition && d.finition !== "Aucune" ? d.finition : ""].filter(Boolean).join(" · ");
+  const tel = typeof d.telephone === "string" ? d.telephone : "";
+  return (
+    <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-bold tracking-wide text-slate-900">{String(d.reference ?? "—")}</p>
+          <p className="truncate text-base font-semibold text-slate-900">{String(d.client ?? "Client")}</p>
+        </div>
+        <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${TONE[statut] ?? "bg-slate-100 text-slate-700"}`}>{statut}</span>
+      </div>
+      <p className="mt-1 text-sm text-slate-700">{options}</p>
+      {typeof d.note === "string" && d.note && <p className="mt-1 rounded-lg bg-slate-50 px-2.5 py-1.5 text-sm text-slate-700">« {d.note} »</p>}
+      <p className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-slate-500">
+        {typeof d.fichier_nom === "string" && d.fichier_nom && <span className="inline-flex items-center gap-1"><FileText className="h-3.5 w-3.5" aria-hidden />{d.fichier_nom}</span>}
+        {tel && <a href={`tel:${tel}`} className="inline-flex items-center gap-1 text-slate-700 underline"><Phone className="h-3.5 w-3.5" aria-hidden />{tel}</a>}
+        <span>{typeof d.origine === "string" ? d.origine : "Comptoir"}</span>
+      </p>
+      {typeof d.fichier_supprime === "boolean" && d.fichier_supprime && <p className="mt-1 text-xs text-slate-500">Fichier supprimé après le retrait du travail.</p>}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <label className="block"><span className="mb-0.5 block text-xs text-slate-500">Pages par copie</span>
+          <input className="w-full rounded-xl border border-slate-300 px-3 py-2 text-base" inputMode="numeric" value={pages} onChange={(e) => setPages(e.target.value.replace(/\D/g, ""))} onBlur={() => {
+            const p = pages ? Number(pages) : null;
+            if (p === (typeof d.pages === "number" ? d.pages : null)) return;
+            const s = p ? suggestPrice({ pages: p, copies: d.copies, couleur: d.couleur }, settings) : null;
+            const changes: Record<string, unknown> = { pages: p };
+            if (s !== null && (prix === "" || Number(prix) === 0)) { changes.prix = s; setPrix(String(s)); }
+            void patch(changes);
+          }} />
+        </label>
+        <label className="block"><span className="mb-0.5 block text-xs text-slate-500">Prix ({printMoney(0, settings.devise).replace(/[\d\s,.]+/, "").trim()})</span>
+          <input className="w-full rounded-xl border border-slate-300 px-3 py-2 text-base" inputMode="decimal" value={prix} onChange={(e) => setPrix(e.target.value.replace(/[^\d.]/g, ""))} onBlur={() => {
+            const v = prix === "" ? null : Number(prix);
+            if (v === (typeof d.prix === "number" ? d.prix : null) || (v !== null && !Number.isFinite(v))) return;
+            void patch({ prix: v });
+          }} />
+        </label>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {hasFile && <a href={`/api/apps/${projectId}/impressions/${job.id}/fichier?mode=${mode}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 text-sm font-medium text-slate-800 hover:bg-slate-50"><Download className="h-4 w-4" aria-hidden />Télécharger le fichier</a>}
+        {next && <button type="button" disabled={busy} onClick={() => void patch({ statut: next[0] })} className="min-h-10 rounded-xl bg-emerald-600 px-3.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">{next[1]}</button>}
+        {(statut === "Reçu" || statut === "En impression" || statut === "Prêt") && <button type="button" disabled={busy} onClick={() => { if (window.confirm("Annuler ce travail ?")) void patch({ statut: "Annulé" }); }} className="min-h-10 rounded-xl border border-slate-200 px-3.5 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-60">Annuler</button>}
+        {(statut === "Retiré" || statut === "Annulé") && <button type="button" disabled={busy} onClick={() => void patch({ statut: "Reçu" })} className="min-h-10 rounded-xl border border-slate-200 px-3.5 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-60">Rouvrir</button>}
+      </div>
+    </article>
+  );
+}
+
+function Reports({ jobs, expenses, settings }: { jobs: Rec[]; expenses: Rec[]; settings: ReturnType<typeof printSettings> }) {
+  const r = useMemo(() => printReport(jobs.map((j) => ({ id: j.id, data: j.data, created_at: j.created_at, updated_at: j.updated_at })), expenses), [jobs, expenses]);
+  const days = Object.entries(r.perDay);
+  const max = Math.max(1, ...days.map(([, n]) => n));
+  const m = (n: number) => printMoney(n, settings.devise);
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-2">
+        <Stat label="Recettes (prêts et retirés)" value={m(r.revenue)} tone="text-emerald-700" />
+        <Stat label="Dépenses" value={m(r.spent)} tone="text-red-700" />
+        <Stat label="Résultat" value={m(r.result)} tone={r.result >= 0 ? "text-slate-900" : "text-red-700"} />
+        <Stat label="Prêts, à encaisser" value={m(r.unpaidReady)} />
+      </div>
+      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+        <h2 className="text-base font-semibold text-slate-900">Travaux reçus ces 7 derniers jours</h2>
+        <div className="mt-3 flex h-32 items-end gap-2" role="img" aria-label="Travaux reçus par jour">
+          {days.map(([day, n]) => (
+            <div key={day} className="flex flex-1 flex-col items-center gap-1">
+              <span className="text-xs text-slate-600">{n}</span>
+              <div className="w-full rounded-t-md bg-emerald-500" style={{ height: `${Math.max(4, (n / max) * 88)}px` }} />
+              <span className="text-[10px] text-slate-500">{day.slice(8)}/{day.slice(5, 7)}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+        <h2 className="text-base font-semibold text-slate-900">Travaux par statut</h2>
+        <ul className="mt-2 divide-y divide-slate-100">
+          {PRINT_STATUSES.map((s) => <li key={s} className="flex items-center justify-between py-2 text-sm"><span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${TONE[s]}`}>{s}</span><span className="font-semibold text-slate-900">{r.byStatus[s] ?? 0}</span></li>)}
+        </ul>
+        <p className="mt-2 text-xs text-slate-500">Les recettes comptent le prix saisi sur chaque travail prêt ou retiré : pensez à renseigner le prix.</p>
+      </section>
+    </>
+  );
+}

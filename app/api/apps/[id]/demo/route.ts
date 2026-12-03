@@ -5,6 +5,7 @@ import { HttpError } from "@/lib/access";
 import { adminClient } from "@/lib/supabase/admin";
 import { appContext } from "@/lib/app-data";
 import { sampleRecord } from "@/lib/checks";
+import { PRINT_BUCKET, PRINT_SETTINGS_ENTITY } from "@/lib/print/model";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -15,6 +16,14 @@ export const POST = route(async (req, { params }: Ctx) => {
   const { action } = z.object({ action: z.enum(["seed", "clear"]) }).parse(await readJson(req));
   const ctx = await appContext(id, "demo");
   const db = adminClient();
+  if (ctx.spec.module === "imprimerie") {
+    // Imprimerie : on efface les essais (fichiers compris), pas les réglages de test.
+    const { data: tests } = await db.from("records").select("data").eq("project_id", id).eq("is_demo", true).eq("entity", "impressions");
+    const paths = (tests ?? []).map((r) => (r.data as Record<string, unknown>).fichier_chemin).filter((p): p is string => typeof p === "string");
+    if (paths.length) await db.storage.from(PRINT_BUCKET).remove(paths);
+    await db.from("records").delete().eq("project_id", id).eq("is_demo", true).neq("entity", PRINT_SETTINGS_ENTITY);
+    return NextResponse.json({ ok: true });
+  }
   await db.from("records").delete().eq("project_id", id).eq("is_demo", true);
   if (action === "clear") return NextResponse.json({ ok: true });
 

@@ -20,6 +20,11 @@ function coerce(field: Field, raw: unknown): { value: RecordData[string]; error?
     case "text":
     case "longtext": {
       const s = String(raw).trim();
+      // Logo d'un logiciel (réglages de l'imprimerie) : petite image PNG, JPEG ou WebP en data URL.
+      if (field.key === "logo" && field.type === "longtext") {
+        if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s) || s.length > 200_000) return { value: null, error: "Logo invalide (PNG, JPEG ou WebP, 150 Ko au plus)" };
+        return { value: s };
+      }
       const max = field.type === "text" ? 300 : 5000;
       if (s.length > max) return { value: null, error: `${max} caractères maximum` };
       return { value: s };

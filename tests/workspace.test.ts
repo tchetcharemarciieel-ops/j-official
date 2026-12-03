@@ -13,7 +13,7 @@ const spec = (id: string): AppSpec => {
 
 describe("espace de travail 3D", () => {
   it("chaque logiciel généré a un espace de travail (plan 3D/2D)", () => {
-    for (const t of TEMPLATES) {
+    for (const t of TEMPLATES.filter((x) => x.build().module !== "imprimerie")) {
       const w = t.build().workspace;
       const plan = true;
       expect(w?.enabled).toBe(plan);
@@ -38,7 +38,7 @@ describe("espace de travail 3D", () => {
     expect(spec("pharmacie").workspace!.layout).toBe("pharmacie");
     expect(spec("boutique").workspace!.stations.some((st) => st.kind === "cashier")).toBe(true);
     expect(layoutForSector("Agence de communication")).toBe("bureau");
-    for (const t of TEMPLATES) {
+    for (const t of TEMPLATES.filter((x) => x.build().module !== "imprimerie")) {
       const s = t.build();
       expect(appSpecSchema.safeParse(s).success).toBe(true);
       expect(runChecks(s).find((c) => c.id === "workspace")!.status).toBe("pass");

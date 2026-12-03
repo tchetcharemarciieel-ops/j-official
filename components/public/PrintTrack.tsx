@@ -7,14 +7,14 @@ type Job = { reference: string; statut: string; client: string; fichier_nom: str
 const STEPS = ["Reçu", "En impression", "Prêt", "Retiré"];
 
 /** Suivi du travail par le client : n° de travail, étapes, options choisies ; se met à jour toutes les 10 secondes. */
-export function PrintTrack({ slug, token, fresh }: { slug: string; token: string; fresh: boolean }) {
+export function PrintTrack({ slug, token, fresh, demo = false }: { slug: string; token: string; fresh: boolean; demo?: boolean }) {
   const [state, setState] = useState<{ name: string; primary: string; job: Job } | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     let alive = true;
     const load = async () => {
       try {
-        const r = await fetch(`/api/public/f/${slug}/suivi?t=${encodeURIComponent(token)}`, { cache: "no-store" });
+        const r = await fetch(`/api/public/f/${slug}/suivi?t=${encodeURIComponent(token)}${demo ? "&apercu=1" : ""}`, { cache: "no-store" });
         const b = await r.json();
         if (!alive) return;
         if (!r.ok) return setError(b.error ?? "Travail introuvable.");
@@ -27,7 +27,7 @@ export function PrintTrack({ slug, token, fresh }: { slug: string; token: string
     void load();
     const t = setInterval(load, 10_000);
     return () => { alive = false; clearInterval(t); };
-  }, [slug, token]);
+  }, [slug, token, demo]);
 
   if (error && !state) return <main className="mx-auto max-w-md p-6 text-center"><h1 className="text-xl font-bold text-slate-900">Suivi indisponible</h1><p className="mt-2 text-sm text-slate-600">{error}</p></main>;
   if (!state) return <main className="mx-auto max-w-md p-6 text-center text-sm text-slate-500">Chargement…</main>;

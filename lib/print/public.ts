@@ -71,7 +71,10 @@ export async function submitPrint(ctx: PrintCtx, fields: Record<string, unknown>
   const name = safeFileName(file.name);
   const path = `${ctx.project.id}/${id}/${name}`;
   const up = await db.storage.from(PRINT_BUCKET).upload(path, buf, { contentType: CONTENT_TYPES[meta.ext] ?? "application/octet-stream", upsert: false });
-  if (up.error) throw new HttpError(502, "Envoi du fichier impossible pour le moment. Réessayez.");
+  if (up.error) {
+    console.error(`[print] stockage refusé : ${up.error.message}`);
+    throw new HttpError(502, "Envoi du fichier impossible pour le moment. Réessayez.");
+  }
   const reference = newPrintReference();
   const token = randomBytes(18).toString("base64url");
   const { error } = await db.from("records").insert({

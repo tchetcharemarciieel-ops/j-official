@@ -18,7 +18,7 @@ function chain(filters: [string, unknown][] = []) {
       const hit = rows.find((r) => filters.every(([k, v]) => (k === "data->>suivi" ? r.data.suivi === v : (r as unknown as Record<string, unknown>)[k] === v)));
       return { data: hit ? { data: hit.data, updated_at: hit.updated_at } : null };
     },
-    then: (res: (v: { data: unknown[] }) => unknown) => Promise.resolve({ data: [] }).then(res),
+    then: (res: (v: { data: unknown[] }) => unknown) => Promise.resolve({ data: rows.filter((r) => filters.every(([k, v]) => (r as unknown as Record<string, unknown>)[k] === v)).map((r) => ({ id: r.id, data: r.data })) }).then(res),
   };
   return c;
 }
@@ -62,6 +62,23 @@ describe("Imprimerie : réception d'un fichier", () => {
     failInsert = true;
     await expect(submitPrint(ctx, { client: "Awa" }, pdf())).rejects.toThrow(/Enregistrement/);
     expect(stored.size).toBe(0);
+  });
+});
+
+describe("Imprimerie : le client est enregistré à chaque commande", () => {
+  it("crée la fiche client à la première commande, sans doublon à la suivante (même téléphone)", async () => {
+    await submitPrint(ctx, { client: "Awa Koné", telephone: "+236 70 12 34 56" }, pdf());
+    await submitPrint(ctx, { client: "Awa K.", telephone: "70123456" }, pdf());
+    const clients = rows.filter((r) => r.entity === "clients");
+    expect(clients).toHaveLength(1);
+    expect(clients[0]!.data).toMatchObject({ nom: "Awa Koné", telephone: "+236 70 12 34 56", statut: "Actif" });
+    expect(clients[0]!.is_demo).toBe(false);
+    expect(rows.filter((r) => r.entity === "impressions")).toHaveLength(2);
+  });
+  it("reconnaît un client sans téléphone par son nom", async () => {
+    await submitPrint(ctx, { client: "Paul" }, pdf());
+    await submitPrint(ctx, { client: "paul" }, pdf());
+    expect(rows.filter((r) => r.entity === "clients")).toHaveLength(1);
   });
 });
 

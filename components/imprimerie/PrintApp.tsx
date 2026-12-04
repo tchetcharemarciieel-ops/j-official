@@ -1,11 +1,11 @@
 "use client";
 
-import { BarChart3, Download, FileText, Loader2, Phone, Plus, Printer, Settings2, Users, Wallet, Package } from "lucide-react";
+import { BarChart3, ChevronDown, Download, FileText, Loader2, MessageCircle, Phone, Plus, Printer, Search, Settings2, Users, Wallet, Package } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useToast } from "@/components/Toaster";
 import { EntityView } from "@/components/runtime/EntityView";
 import { useAppData, type DataMode, type Rec } from "@/components/runtime/useAppData";
-import { PRINT_OPTIONS, PRINT_SETTINGS_ENTITY, PRINT_STATUSES, newPrintReference, printMoney, printReport, printSettings, suggestPrice } from "@/lib/print/model";
+import { PRINT_OPTIONS, PRINT_PERIODS, PRINT_SETTINGS_ENTITY, PRINT_STATUSES, clientFromJob, findClient, newPrintReference, phoneKey, printClientStats, printJobsCsv, printMoney, printPeriodReport, printReport, printSettings, suggestPrice, type PrintPeriod } from "@/lib/print/model";
 import type { AppSpec, Role } from "@/lib/spec";
 import { PrintQr } from "./PrintQr";
 import { PrintSettingsForm } from "./PrintSettingsForm";
@@ -60,7 +60,8 @@ export function PrintApp({ projectId, spec, mode, role, slug }: { projectId: str
         {data.error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{data.error}</p>}
         {data.loading && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />Chargement…</p>}
         {tab === "travaux" && <Jobs projectId={projectId} mode={mode} jobs={jobs} data={data} settings={settings} slug={slug} name={spec.name} test={test} notify={notify} />}
-        {(tab === "clients" || tab === "depenses" || tab === "stock") && (() => {
+        {tab === "clients" && <Clients jobs={jobs} data={data} spec={spec} role={role} projectId={projectId} mode={mode} settings={settings} notify={notify} />}
+        {(tab === "depenses" || tab === "stock") && (() => {
           const e = entity(tab === "stock" ? "produits" : tab);
           return e ? <EntityView key={e.key} spec={spec} entity={e} role={role} data={data} notify={notify} projectId={projectId} mode={mode} /> : <p className="text-sm text-slate-600">Cette section n&apos;existe pas dans ce logiciel.</p>;
         })()}
@@ -72,6 +73,20 @@ export function PrintApp({ projectId, spec, mode, role, slug }: { projectId: str
 }
 
 type Data = ReturnType<typeof useAppData>;
+
+/** Enregistre le client d'un travail s'il n'est pas encore dans la liste (téléphone ou nom) ; complète son numéro si besoin. */
+async function saveClient(data: Data, job: { client?: unknown; telephone?: unknown }) {
+  const fiche = clientFromJob(job);
+  if (!fiche) return;
+  const list = data.records.clients ?? [];
+  const known = findClient(list, job.client, job.telephone);
+  try {
+    if (!known) await data.create("clients", fiche);
+    else if (job.telephone && !known.data.telephone) await data.update(known, { telephone: job.telephone });
+  } catch {
+    /* la fiche client est un plus : le travail est déjà enregistré */
+  }
+}
 
 function Stat({ label, value, tone }: { label: string; value: string | number; tone?: string }) {
   return <div className="rounded-2xl border border-slate-200 bg-white p-3"><p className="text-xs text-slate-500">{label}</p><p className={`mt-0.5 text-2xl font-bold ${tone ?? "text-slate-900"}`}>{value}</p></div>;
@@ -126,7 +141,8 @@ function CounterForm({ data, settings, onDone, notify }: { data: Data; settings:
       const base = { client: f.client.trim(), telephone: f.telephone.trim() || undefined, copies, pages, couleur: f.couleur, recto_verso: "Recto seul", format: "A4", finition: "Aucune", statut: "Reçu", origine: "Comptoir", reference: newPrintReference() };
       const prix = suggestPrice({ pages, copies, couleur: f.couleur }, settings);
       await data.create("impressions", Object.fromEntries(Object.entries({ ...base, prix: prix ?? undefined }).filter(([, v]) => v !== undefined)));
-      notify("success", "Travail ajouté.");
+      await saveClient(data, { client: base.client, telephone: base.telephone });
+      notify("success", "Travail ajouté et client enregistré.");
       onDone();
     } catch (err) {
       notify("error", err instanceof Error ? err.message : "Ajout impossible.");
@@ -219,38 +235,197 @@ function JobCard({ job, projectId, mode, data, settings, notify }: { job: Rec; p
   );
 }
 
-function Reports({ jobs, expenses, settings }: { jobs: Rec[]; expenses: Rec[]; settings: ReturnType<typeof printSettings> }) {
-  const r = useMemo(() => printReport(jobs.map((j) => ({ id: j.id, data: j.data, created_at: j.created_at, updated_at: j.updated_at })), expenses), [jobs, expenses]);
-  const days = Object.entries(r.perDay);
-  const max = Math.max(1, ...days.map(([, n]) => n));
+function Clients({ jobs, data, spec, role, projectId, mode, settings, notify }: { jobs: Rec[]; data: Data; spec: AppSpec; role: Role; projectId: string; mode: DataMode; settings: ReturnType<typeof printSettings>; notify: (k: "success" | "error" | "info", m: string) => void }) {
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+  const [manage, setManage] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const clients = useMemo(() => data.records.clients ?? [], [data.records.clients]);
+  const stats = useMemo(() => printClientStats(jobs.map((j) => ({ id: j.id, data: j.data, created_at: j.created_at, updated_at: j.updated_at })), clients), [jobs, clients]);
+  const missing = stats.filter((s) => !s.recordId);
+  const entity = spec.entities.find((e) => e.key === "clients");
+  const needle = q.trim().toLowerCase();
+  const shown = stats.filter((s) => !needle || s.nom.toLowerCase().includes(needle) || phoneKey(s.telephone).includes(phoneKey(needle) || "§"));
   const m = (n: number) => printMoney(n, settings.devise);
+  async function registerAll() {
+    setBusy(true);
+    try {
+      for (const s of missing) await saveClient(data, { client: s.nom, telephone: s.telephone });
+      notify("success", `${missing.length} client${missing.length > 1 ? "s" : ""} enregistré${missing.length > 1 ? "s" : ""}.`);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const wa = (tel: string) => `https://wa.me/${tel.replace(/\D/g, "")}`;
   return (
     <>
+      <div className="grid grid-cols-3 gap-2">
+        <Stat label="Clients" value={stats.length} />
+        <Stat label="Fidèles (2+)" value={stats.filter((s) => s.count >= 2).length} tone="text-emerald-700" />
+        <Stat label="À retirer" value={stats.filter((s) => s.toCollect > 0).length} tone="text-amber-700" />
+      </div>
+      <p className="text-sm text-slate-600">Chaque commande, reçue par QR code ou ajoutée au comptoir, enregistre son client ici. Un client est reconnu par son téléphone ou son nom.</p>
+      {missing.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-3">
+          <p className="text-sm text-amber-900">{missing.length} client{missing.length > 1 ? "s" : ""} de vos travaux ne sont pas encore dans la liste.</p>
+          <button type="button" disabled={busy} onClick={() => void registerAll()} className="min-h-10 rounded-xl bg-amber-600 px-3.5 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Enregistrement…" : "Les enregistrer"}</button>
+        </div>
+      )}
+      <label className="relative block">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un client ou un numéro…" aria-label="Rechercher un client" className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-base" />
+      </label>
+      {shown.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
+          <Users className="mx-auto h-8 w-8 text-slate-400" aria-hidden />
+          <p className="mt-2 font-medium text-slate-900">{stats.length ? "Aucun client ne correspond" : "Aucun client pour l'instant"}</p>
+          <p className="mt-1 text-sm text-slate-600">{stats.length ? "Essayez un autre nom ou numéro." : "Dès qu'un client envoie un fichier ou qu'un travail est ajouté au comptoir, il apparaît ici."}</p>
+        </div>
+      ) : (
+        <ul className="space-y-2">
+          {shown.map((s) => {
+            const isOpen = open === s.key;
+            return (
+              <li key={s.key} className="rounded-2xl border border-slate-200 bg-white">
+                <button type="button" onClick={() => setOpen(isOpen ? null : s.key)} aria-expanded={isOpen} className="flex w-full items-center gap-3 p-3 text-left">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800" aria-hidden>{s.nom.trim().slice(0, 1).toUpperCase()}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-base font-semibold text-slate-900">{s.nom}{!s.recordId && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">Non enregistré</span>}</span>
+                    <span className="block truncate text-xs text-slate-500">{s.telephone || "Pas de téléphone"} · {s.count > 1 ? `${s.count} travaux` : "1 travail"}{s.spent > 0 ? ` · ${m(s.spent)} payés` : ""}</span>
+                  </span>
+                  <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden />
+                </button>
+                {isOpen && (
+                  <div className="space-y-2 border-t border-slate-100 p-3">
+                    <div className="flex flex-wrap gap-2">
+                      {s.telephone && <a href={`tel:${s.telephone}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 px-3 text-sm font-medium text-slate-800"><Phone className="h-4 w-4" aria-hidden />Appeler</a>}
+                      {s.telephone && <a href={wa(s.telephone)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 px-3 text-sm font-medium text-slate-800"><MessageCircle className="h-4 w-4" aria-hidden />WhatsApp</a>}
+                      {s.toCollect > 0 && <span className="inline-flex min-h-10 items-center rounded-xl bg-amber-50 px-3 text-sm font-medium text-amber-800">À encaisser : {m(s.toCollect)}</span>}
+                    </div>
+                    <ul className="divide-y divide-slate-100 text-sm">
+                      {s.jobs.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 10).map((j) => (
+                        <li key={j.id} className="flex items-center justify-between gap-2 py-1.5">
+                          <span className="min-w-0 truncate text-slate-700"><span className="font-semibold text-slate-900">{String(j.data.reference ?? "—")}</span> · {new Date(j.created_at).toLocaleDateString("fr-FR")}</span>
+                          <span className="flex shrink-0 items-center gap-2"><span className="text-slate-600">{typeof j.data.prix === "number" ? m(j.data.prix) : "Prix à fixer"}</span><span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${TONE[String(j.data.statut ?? "Reçu")] ?? ""}`}>{String(j.data.statut ?? "Reçu")}</span></span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {entity && (
+        <>
+          <button type="button" onClick={() => setManage((v) => !v)} aria-expanded={manage} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-800">{manage ? "Masquer les fiches" : "Modifier, ajouter ou exporter les fiches clients"}</button>
+          {manage && <EntityView key={entity.key} spec={spec} entity={entity} role={role} data={data} notify={notify} projectId={projectId} mode={mode} />}
+        </>
+      )}
+    </>
+  );
+}
+
+function Bars({ title, items, total, tone = "bg-emerald-500" }: { title: string; items: [string, number][]; total: number; tone?: string }) {
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-4">
+      <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+      {items.length === 0 ? <p className="mt-2 text-sm text-slate-500">Rien sur cette période.</p> : (
+        <ul className="mt-2 space-y-2">
+          {items.map(([k, n]) => (
+            <li key={k} className="text-sm">
+              <div className="flex justify-between text-slate-700"><span>{k}</span><span className="font-semibold text-slate-900">{n} · {total ? Math.round((n / total) * 100) : 0} %</span></div>
+              <div className="mt-1 h-2 rounded-full bg-slate-100"><div className={`h-2 rounded-full ${tone}`} style={{ width: `${total ? Math.max(4, (n / total) * 100) : 0}%` }} /></div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Reports({ jobs, expenses, settings }: { jobs: Rec[]; expenses: Rec[]; settings: ReturnType<typeof printSettings> }) {
+  const [period, setPeriod] = useState<PrintPeriod>("week");
+  const [metric, setMetric] = useState<"revenue" | "jobs">("revenue");
+  const plain = useMemo(() => jobs.map((j) => ({ id: j.id, data: j.data, created_at: j.created_at, updated_at: j.updated_at })), [jobs]);
+  const r = useMemo(() => printPeriodReport(plain, expenses, period), [plain, expenses, period]);
+  const all = useMemo(() => printReport(plain, expenses), [plain, expenses]);
+  const m = (n: number) => printMoney(n, settings.devise);
+  const val = (d: { jobs: number; revenue: number }) => (metric === "revenue" ? d.revenue : d.jobs);
+  const max = Math.max(1, ...r.days.map(val));
+  const active = r.jobs.filter((j) => j.data.statut !== "Annulé").length;
+  function exportCsv() {
+    const url = URL.createObjectURL(new Blob([printJobsCsv(r.jobs)], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `travaux-impression-${period}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+  return (
+    <>
+      <div className="flex gap-2 overflow-x-auto" role="group" aria-label="Période du rapport">
+        {(Object.keys(PRINT_PERIODS) as PrintPeriod[]).map((p) => <button key={p} type="button" className={chip(period === p)} onClick={() => setPeriod(p)}>{PRINT_PERIODS[p]}</button>)}
+      </div>
       <div className="grid grid-cols-2 gap-2">
         <Stat label="Recettes (prêts et retirés)" value={m(r.revenue)} tone="text-emerald-700" />
         <Stat label="Dépenses" value={m(r.spent)} tone="text-red-700" />
         <Stat label="Résultat" value={m(r.result)} tone={r.result >= 0 ? "text-slate-900" : "text-red-700"} />
-        <Stat label="Prêts, à encaisser" value={m(r.unpaidReady)} />
+        <Stat label="Prêts, à encaisser" value={m(r.toCollect)} tone="text-amber-700" />
+        <Stat label="Travaux" value={`${active}`} />
+        <Stat label="Panier moyen" value={m(r.average)} />
+        <Stat label="Pages imprimées" value={r.pages.toLocaleString("fr-FR")} />
+        <Stat label="En attente de prix" value={r.unpriced} tone={r.unpriced ? "text-amber-700" : undefined} />
       </div>
+      {r.unpriced > 0 && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">{r.unpriced > 1 ? `${r.unpriced} travaux` : "1 travail"} prêt{r.unpriced > 1 ? "s" : ""} ou retiré{r.unpriced > 1 ? "s" : ""} sans prix : les recettes sont sous-estimées. Renseignez le prix dans l&apos;onglet Travaux.</p>}
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
-        <h2 className="text-base font-semibold text-slate-900">Travaux reçus ces 7 derniers jours</h2>
-        <div className="mt-3 flex h-32 items-end gap-2" role="img" aria-label="Travaux reçus par jour">
-          {days.map(([day, n]) => (
-            <div key={day} className="flex flex-1 flex-col items-center gap-1">
-              <span className="text-xs text-slate-600">{n}</span>
-              <div className="w-full rounded-t-md bg-emerald-500" style={{ height: `${Math.max(4, (n / max) * 88)}px` }} />
-              <span className="text-[10px] text-slate-500">{day.slice(8)}/{day.slice(5, 7)}</span>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-slate-900">{metric === "revenue" ? "Recettes par jour" : "Travaux reçus par jour"}</h3>
+          <div className="flex gap-1" role="group" aria-label="Donnée du graphique">
+            <button type="button" className={`rounded-full px-3 py-1 text-xs font-medium ${metric === "revenue" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"}`} onClick={() => setMetric("revenue")}>Recettes</button>
+            <button type="button" className={`rounded-full px-3 py-1 text-xs font-medium ${metric === "jobs" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"}`} onClick={() => setMetric("jobs")}>Travaux</button>
+          </div>
+        </div>
+        <div className="mt-3 flex h-36 items-end gap-1.5" role="img" aria-label="Évolution par jour">
+          {r.days.map((d) => (
+            <div key={d.day} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
+              {r.days.length <= 14 && <span className="max-w-full truncate text-[10px] text-slate-600">{val(d) ? (metric === "revenue" ? Math.round(val(d)).toLocaleString("fr-FR") : val(d)) : ""}</span>}
+              <div className="w-full rounded-t-md bg-emerald-500" style={{ height: `${val(d) ? Math.max(6, (val(d) / max) * 84) : 3}px`, opacity: val(d) ? 1 : 0.3 }} />
+              <span className="text-[10px] text-slate-500">{r.days.length > 14 ? (Number(d.day.slice(8)) % 5 === 0 ? d.day.slice(8) : "") : `${d.day.slice(8)}/${d.day.slice(5, 7)}`}</span>
             </div>
           ))}
         </div>
       </section>
       <section className="rounded-2xl border border-slate-200 bg-white p-4">
-        <h2 className="text-base font-semibold text-slate-900">Travaux par statut</h2>
-        <ul className="mt-2 divide-y divide-slate-100">
-          {PRINT_STATUSES.map((s) => <li key={s} className="flex items-center justify-between py-2 text-sm"><span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${TONE[s]}`}>{s}</span><span className="font-semibold text-slate-900">{r.byStatus[s] ?? 0}</span></li>)}
-        </ul>
-        <p className="mt-2 text-xs text-slate-500">Les recettes comptent le prix saisi sur chaque travail prêt ou retiré : pensez à renseigner le prix.</p>
+        <h3 className="text-sm font-semibold text-slate-900">Meilleurs clients</h3>
+        {r.topClients.length === 0 ? <p className="mt-2 text-sm text-slate-500">Aucun client sur cette période.</p> : (
+          <ol className="mt-2 divide-y divide-slate-100">
+            {r.topClients.map((c, i) => <li key={c.nom + i} className="flex items-center justify-between gap-2 py-2 text-sm"><span className="min-w-0 truncate text-slate-800"><span className="mr-2 font-bold text-emerald-700">{i + 1}</span>{c.nom}</span><span className="shrink-0 text-slate-600">{c.jobs > 1 ? `${c.jobs} travaux` : "1 travail"} · <span className="font-semibold text-slate-900">{m(c.spent)}</span></span></li>)}
+          </ol>
+        )}
       </section>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Bars title="Noir et blanc ou couleur" items={r.colors} total={active} />
+        <Bars title="Recto ou recto-verso" items={r.sides} total={active} tone="bg-sky-500" />
+        <Bars title="Formats" items={r.formats} total={active} tone="bg-violet-500" />
+        <Bars title="Finitions demandées" items={r.finishes} total={active} tone="bg-amber-500" />
+        <Bars title="Origine des travaux" items={r.origins} total={r.total} tone="bg-slate-500" />
+      </div>
+      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+        <h3 className="text-sm font-semibold text-slate-900">Dépenses par catégorie</h3>
+        {r.expenseByCategory.length === 0 ? <p className="mt-2 text-sm text-slate-500">Aucune dépense sur cette période.</p> : (
+          <ul className="mt-2 divide-y divide-slate-100">{r.expenseByCategory.map(([k, v]) => <li key={k} className="flex justify-between py-2 text-sm"><span className="text-slate-700">{k}</span><span className="font-semibold text-red-700">{m(v)}</span></li>)}</ul>
+        )}
+      </section>
+      <section className="rounded-2xl border border-slate-200 bg-white p-4">
+        <h3 className="text-sm font-semibold text-slate-900">Travaux par statut (tous)</h3>
+        <ul className="mt-2 divide-y divide-slate-100">
+          {PRINT_STATUSES.map((s) => <li key={s} className="flex items-center justify-between py-2 text-sm"><span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${TONE[s]}`}>{s}</span><span className="font-semibold text-slate-900">{all.byStatus[s] ?? 0}</span></li>)}
+        </ul>
+        <p className="mt-2 text-xs text-slate-500">Les recettes comptent le prix saisi sur chaque travail prêt ou retiré.</p>
+      </section>
+      <button type="button" onClick={exportCsv} disabled={r.jobs.length === 0} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-800 disabled:opacity-50"><Download className="h-4 w-4" aria-hidden />Exporter les travaux ({PRINT_PERIODS[period].toLowerCase()}) en CSV</button>
     </>
   );
 }

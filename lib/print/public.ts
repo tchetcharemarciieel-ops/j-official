@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { HttpError, draftSpec, getAccess, publishedSpec, type ProjectRow } from "../access";
 import { adminClient } from "../supabase/admin";
 import { projectLocked } from "../unlock";
-import { PRINT_BUCKET, PRINT_KEEP_DAYS, PRINT_OPTIONS, PRINT_SETTINGS_ENTITY, checkFileMeta, printSettings, matchesSignature, newPrintReference, parsePrintIntake, safeFileName } from "./model";
+import { PRINT_BUCKET, PRINT_KEEP_DAYS, PRINT_OPTIONS, PRINT_SETTINGS_ENTITY, checkFileMeta, clientFromJob, findClient, printSettings, matchesSignature, newPrintReference, parsePrintIntake, safeFileName } from "./model";
 
 /**
  * Réception publique des fichiers d'une imprimerie (QR code). Aucune session client : le client reçoit un
@@ -90,12 +90,31 @@ export async function submitPrint(ctx: PrintCtx, fields: Record<string, unknown>
     await db.storage.from(PRINT_BUCKET).remove([path]);
     throw new HttpError(500, "Enregistrement impossible. Réessayez.");
   }
+  await registerClient(ctx, parsed.data).catch((e) => console.error(`[print] client non enregistré : ${e instanceof Error ? e.message : e}`));
   const last = lastPurge.get(ctx.project.id) ?? 0;
   if (Date.now() - last > 600_000) {
     lastPurge.set(ctx.project.id, Date.now());
     void purgeFinished(ctx.project.id).catch(() => {});
   }
   return { reference, token };
+}
+
+/**
+ * Chaque commande enregistre son client dans la liste des clients de l'imprimerie : retrouvé par son téléphone (ou son nom),
+ * créé s'il est nouveau, complété s'il n'avait pas encore de numéro. Un échec ne bloque jamais l'envoi du fichier.
+ */
+async function registerClient(ctx: PrintCtx, job: { client: string; telephone: string | null }) {
+  const fiche = clientFromJob(job);
+  if (!fiche) return;
+  const db = adminClient();
+  const { data } = await db.from("records").select("id,data").eq("project_id", ctx.project.id).eq("entity", "clients").eq("is_demo", ctx.demo).limit(2000);
+  const rows = (data ?? []) as { id: string; data: Record<string, unknown> }[];
+  const known = findClient(rows, job.client, job.telephone);
+  if (!known) {
+    await db.from("records").insert({ project_id: ctx.project.id, entity: "clients", is_demo: ctx.demo, created_by: ctx.project.owner_id, updated_by: ctx.project.owner_id, data: fiche });
+    return;
+  }
+  if (job.telephone && !known.data.telephone) await db.from("records").update({ data: { ...known.data, telephone: job.telephone }, updated_by: ctx.project.owner_id }).eq("id", known.id).eq("project_id", ctx.project.id);
 }
 
 /** Suivi par jeton secret : aucune donnée d'un autre client, aucun chemin de fichier. */

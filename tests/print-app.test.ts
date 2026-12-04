@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runChecks } from "@/lib/checks";
-import { printMoney, printReport, printSettings, suggestPrice } from "@/lib/print/model";
+import { clientFromJob, findClient, phoneKey, printClientStats, printJobsCsv, printMoney, printPeriodReport, printReport, printSettings, suggestPrice } from "@/lib/print/model";
 import { printSpec } from "@/lib/print/spec";
 import { appSpecSchema } from "@/lib/spec";
 import { validateRecord } from "@/lib/records";
@@ -51,5 +51,79 @@ describe("MiniSoft Imprimerie : logiciel dédié", () => {
     expect(r.today).toBe(2);
     expect(Object.keys(r.perDay)).toHaveLength(7);
     expect(r.perDay["2026-12-03"]).toBe(2);
+  });
+});
+
+describe("Imprimerie : clients enregistrés à chaque commande", () => {
+  const job = (id: string, data: Record<string, unknown>, created = "2026-12-03T10:00:00Z") => ({ id, data, created_at: created, updated_at: created });
+  it("reconnaît un client par son téléphone malgré les espaces et l'indicatif, sinon par son nom", () => {
+    expect(phoneKey("+236 74 33 26 19")).toBe("74332619");
+    expect(phoneKey("74332619")).toBe("74332619");
+    const list = [{ id: "c1", data: { nom: "Marie Dupont", telephone: "74 33 26 19" } }, { id: "c2", data: { nom: "José" } }];
+    expect(findClient(list, "Autre nom", "+23674332619")?.id).toBe("c1");
+    expect(findClient(list, "jose")?.id).toBe("c2");
+    expect(findClient(list, "Marie Dupont", "70 00 00 00")).toBeUndefined();
+    expect(findClient(list, "Inconnu")).toBeUndefined();
+  });
+  it("prépare la fiche client d'un travail et refuse un nom trop court", () => {
+    expect(clientFromJob({ client: "  Paul ", telephone: "70123456" })).toMatchObject({ nom: "Paul", telephone: "70123456", statut: "Actif" });
+    expect(clientFromJob({ client: "P" })).toBeNull();
+    expect(clientFromJob({ client: "Paul" })).not.toHaveProperty("telephone");
+  });
+  it("calcule par client le nombre de travaux, le payé, l'à retirer et signale ceux sans fiche", () => {
+    const jobs = [
+      job("1", { client: "Paul", telephone: "70123456", statut: "Retiré", prix: 500 }),
+      job("2", { client: "Paul", telephone: "+236 70 12 34 56", statut: "Prêt", prix: 300 }, "2026-12-04T09:00:00Z"),
+      job("3", { client: "Léa", statut: "Reçu" }),
+    ];
+    const stats = printClientStats(jobs, [{ id: "c1", data: { nom: "Paul", telephone: "70123456" } }]);
+    const paul = stats.find((s) => s.nom === "Paul")!;
+    expect(paul).toMatchObject({ count: 2, spent: 500, toCollect: 300, recordId: "c1" });
+    expect(stats.find((s) => s.nom === "Léa")).toMatchObject({ count: 1, recordId: null });
+    expect(stats).toHaveLength(2);
+  });
+});
+
+describe("Imprimerie : rapport par période", () => {
+  const now = new Date("2026-12-04T12:00:00");
+  const j = (id: string, created: string, data: Record<string, unknown>) => ({ id, data, created_at: created, updated_at: created });
+  const jobs = [
+    j("1", "2026-12-04T09:00:00", { client: "Paul", statut: "Retiré", prix: 1000, copies: 2, pages: 5, couleur: "Couleur", origine: "En ligne (QR)" }),
+    j("2", "2026-12-02T09:00:00", { client: "Léa", statut: "Prêt", prix: 400, copies: 1, pages: 10, couleur: "Noir et blanc", origine: "Comptoir" }),
+    j("3", "2026-12-01T09:00:00", { client: "Paul", statut: "Retiré", prix: 0, copies: 1, pages: 1 }),
+    j("4", "2026-10-01T09:00:00", { client: "Ancien", statut: "Retiré", prix: 9000, copies: 1, pages: 1 }),
+    j("5", "2026-12-04T10:00:00", { client: "Zoé", statut: "Annulé", prix: 700, copies: 1, pages: 1 }),
+  ];
+  const exp = [{ data: { date: "2026-12-03", montant: 250, categorie: "Achats" } }, { data: { date: "2026-09-03", montant: 5000, categorie: "Loyer" } }];
+  it("filtre les travaux et les dépenses selon la période", () => {
+    const today = printPeriodReport(jobs, exp, "today", now);
+    expect(today.total).toBe(2);
+    expect(today.revenue).toBe(1000);
+    expect(today.spent).toBe(0);
+    const week = printPeriodReport(jobs, exp, "week", now);
+    expect(week.revenue).toBe(1400);
+    expect(week.spent).toBe(250);
+    expect(week.result).toBe(1150);
+    expect(week.toCollect).toBe(400);
+    expect(week.unpriced).toBe(1);
+    const all = printPeriodReport(jobs, exp, "all", now);
+    expect(all.revenue).toBe(10400);
+    expect(all.spent).toBe(5250);
+  });
+  it("donne panier moyen, pages, meilleurs clients et répartitions", () => {
+    const w = printPeriodReport(jobs, exp, "week", now);
+    expect(w.pages).toBe(10 + 10 + 1);
+    expect(w.average).toBeCloseTo(1400 / 3);
+    expect(w.topClients[0]).toMatchObject({ nom: "Paul", spent: 1000, jobs: 2 });
+    expect(w.colors[0]![0]).toBeDefined();
+    expect(Object.fromEntries(w.origins)).toMatchObject({ "QR code": 1 });
+    expect(w.days).toHaveLength(7);
+    expect(w.days.at(-1)!.revenue).toBe(1000);
+    expect(w.expenseByCategory).toEqual([["Achats", 250]]);
+  });
+  it("exporte un CSV protégé des guillemets, lisible dans Excel", () => {
+    const csv = printJobsCsv([j("9", "2026-12-04T09:00:00", { client: 'Ali "le grand"', statut: "Reçu" })]);
+    expect(csv.startsWith("\ufeff")).toBe(true);
+    expect(csv).toContain('"Ali ""le grand"""');
   });
 });

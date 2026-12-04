@@ -532,3 +532,67 @@ select.input option {
 .chart-reveal { animation: chart-reveal 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .chart-bar { transform-box: fill-box; transform-origin: bottom; animation: chart-bar-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .chart-reveal, .chart-bar { animation: none; } }
+
+/* Bannière MiniPlay de la page de suivi : néon, bouton qui pulse, icônes de jeux qui flottent. */
+.mp-banner {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #071246, #0b2a8a);
+  border: 1px solid #22d3ee88;
+  animation: mp-glow 2.4s ease-in-out infinite;
+}
+.mp-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.16) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: mp-sweep 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+.mp-play {
+  position: relative;
+  background: radial-gradient(circle at 30% 25%, #ff2d55, #9b1030);
+  box-shadow: 0 0 14px #ff2d55aa;
+}
+.mp-play::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 9999px;
+  border: 2px solid #ff2d55;
+  animation: mp-ring 1.8s ease-out infinite;
+}
+.mp-play-icon { display: inline-block; animation: mp-nudge 1.2s ease-in-out infinite; }
+.mp-neon { animation: mp-flicker 3s steps(1) infinite; text-shadow: 0 0 8px #ff2d55; }
+.mp-icons { display: flex; gap: 2px; font-size: 18px; }
+.mp-icons span { display: inline-block; animation: mp-bob 2.2s ease-in-out infinite; }
+.mp-icons span:nth-child(2) { animation-delay: 0.3s; }
+.mp-icons span:nth-child(3) { animation-delay: 0.6s; }
+@keyframes mp-glow {
+  0%, 100% { box-shadow: 0 0 10px #22d3ee33, 0 0 0 #ff2d5500; }
+  50% { box-shadow: 0 0 22px #22d3ee77, 0 0 30px #ff2d5544; }
+}
+@keyframes mp-sweep {
+  0%, 55% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+@keyframes mp-ring {
+  0% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+@keyframes mp-nudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(2px); }
+}
+@keyframes mp-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes mp-flicker {
+  0%, 92%, 96% { opacity: 1; }
+  94%, 98% { opacity: 0.55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mp-banner, .mp-banner::after, .mp-play::before, .mp-play-icon, .mp-neon, .mp-icons span { animation: none; }
+}

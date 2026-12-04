@@ -40,14 +40,14 @@ export function MiniPlayHost({ slug, token, demo }: { slug: string; token: strin
       if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return;
       const t = (e.data as { type?: string } | null)?.type;
       if (t === "miniplay:ready") { ready.current = true; void poll(); }
-      if (t === "miniplay:close") router.push(`/r/${slug}${demo ? "?demo=1" : ""}`);
+      if (t === "miniplay:close") router.replace(`/r/${slug}/suivi/${token}${demo ? "?demo=1" : ""}`);
     };
     window.addEventListener("message", onMsg);
     const t = setInterval(() => { if (document.visibilityState === "visible" && ready.current) void poll(); }, 4000);
     const wake = () => document.visibilityState === "visible" && ready.current && void poll();
     document.addEventListener("visibilitychange", wake);
     return () => { window.removeEventListener("message", onMsg); clearInterval(t); document.removeEventListener("visibilitychange", wake); };
-  }, [poll, router, slug, demo]);
+  }, [poll, router, slug, token, demo]);
 
   return <iframe ref={frame} title="MiniPlay Arcade" src={`/miniplay?r=${encodeURIComponent(slug)}&t=${encodeURIComponent(token)}${demo ? "&demo=1" : ""}`} className="fixed inset-0 h-full w-full border-0" allow="autoplay; fullscreen; vibrate" />;
 }

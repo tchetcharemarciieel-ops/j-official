@@ -256,9 +256,10 @@ export function OrderTracking({ slug, token, demo, fresh, sessionKey, payError }
         <p className="text-sm text-slate-600">{order.table ? `Table ${order.table} · ` : ""}{hhmm(order.created_at)} · {money(order.total)}</p>
       </header>
       {!order.cancelled && !order.steps.servie && (
-        <a href={`/r/${slug}/suivi/${token}/play${demo ? "?demo=1" : ""}`} className="mx-3 mt-3 flex items-center gap-3 rounded-2xl px-4 py-3 text-white shadow-lg transition active:scale-[0.98]" style={{ background: "linear-gradient(135deg,#071246,#0b2a8a)", border: "1px solid #22d3ee88", boxShadow: "0 0 18px #22d3ee44" }}>
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-lg font-black" style={{ background: "radial-gradient(circle at 30% 25%,#ff2d55,#9b1030)", boxShadow: "0 0 14px #ff2d55aa" }} aria-hidden>▶</span>
-          <span className="min-w-0 flex-1 leading-tight"><span className="block text-sm font-black tracking-widest"><span>MINI</span><span style={{ color: "#ff2d55" }}>PLAY</span></span><span className="block text-xs text-cyan-100/80">Jouez pendant que vous attendez : votre commande reste suivie ici.</span></span>
+        <a href={`/r/${slug}/suivi/${token}/play${demo ? "?demo=1" : ""}`} className="mp-banner mx-3 mt-3 flex items-center gap-3 rounded-2xl px-4 py-3 text-white shadow-lg transition active:scale-[0.98]">
+          <span className="mp-play grid h-11 w-11 shrink-0 place-items-center rounded-full text-lg font-black" aria-hidden><span className="mp-play-icon">▶</span></span>
+          <span className="min-w-0 flex-1 leading-tight"><span className="block text-sm font-black tracking-widest"><span>MINI</span><span className="mp-neon" style={{ color: "#ff2d55" }}>PLAY</span></span><span className="block text-xs text-cyan-100/80">Jouez pendant que vous attendez : votre commande reste suivie ici.</span></span>
+          <span className="mp-icons" aria-hidden><span>🏒</span><span>🏀</span><span>🧱</span></span>
         </a>
       )}
       {toast && <p role="status" className="sticky top-2 z-20 mx-3 mt-3 rounded-2xl px-4 py-3 text-center font-semibold text-white shadow-lg" style={{ background: primary, animation: "fade-up .25s ease both" }}>{toast}</p>}
@@ -280,10 +281,8 @@ export function OrderTracking({ slug, token, demo, fresh, sessionKey, payError }
             <p className="mt-1 font-bold">Commande envoyée au restaurant</p>
             <p className="text-sm text-slate-600">Vous pouvez suivre son avancement ci-dessous. Gardez cette page ou son lien.</p>
             <button type="button" onClick={closeMenu} className="mt-3 w-full rounded-full py-3 font-bold text-white" style={{ background: primary }}>OK, c&apos;est bon</button>
-            <p className="mt-1.5 text-[11px] text-slate-500">Ferme seulement le menu sur ce téléphone : la commande et son paiement ne sont pas annulés.</p>
           </section>
         )}
-        {menuClosed && fresh && <p className="rounded-2xl bg-white p-3 text-center text-sm text-slate-600">Menu fermé sur ce téléphone. Pour commander à nouveau, scannez le QR code de votre table. Le suivi ci-dessous reste disponible.</p>}
 
         {order.cancelled && <p className="rounded-2xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">Commande annulée. Adressez-vous au serveur.</p>}
         {order.problem && !order.cancelled && <p className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"><b>Information du restaurant :</b> {order.problem.text}</p>}

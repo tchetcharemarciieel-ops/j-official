@@ -17,6 +17,9 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders },
+      // Fichiers statiques lourds ou qui ne changent pas : gardés par le navigateur (le plus gros gain de fluidité au deuxième passage).
+      { source: "/fonts/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      { source: "/:dir(videos|vision|brand|formation)/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }] },
       // Code de suivi des sites connectés : chargé par les sites des clients.
       { source: "/ms.js", headers: [{ key: "Cache-Control", value: "public, max-age=3600" }, { key: "Cross-Origin-Resource-Policy", value: "cross-origin" }] },
     ];

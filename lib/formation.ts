@@ -1,7 +1,8 @@
+import { dashboardVisual, entityVisual, type Visual } from "./formation-visuals";
 import type { AppSpec } from "./spec";
 
 /** Formation MiniSoft RCA : réservée aux formules avec publication (Pro et plus). Contenu = fonctions réelles de la plateforme. */
-export type Lesson = { title: string; minutes: number; steps: string[]; tip?: string };
+export type Lesson = { title: string; minutes: number; steps: string[]; tip?: string; visual?: Visual };
 export type FormationModule = { id: string; title: string; goal: string; lessons: Lesson[] };
 
 export const FORMATION: FormationModule[] = [
@@ -91,6 +92,15 @@ const SPECIFIC: Record<string, FormationModule> = {
       { title: "Paiements et impayés", minutes: 4, steps: ["Encaissez depuis Finances ou la fiche de l'élève : le reçu PDF est numéroté.", "Un paiement ne dépasse jamais le solde ; une annulation reste visible dans la facture.", "La liste des impayés peut s'exporter vers Excel."] },
     ],
   },
+  imprimerie: {
+    id: "imprimerie", title: "MiniSoft Imprimerie : recevoir et traiter les travaux", goal: "QR code, travaux, clients et rapports.",
+    lessons: [
+      { title: "Recevoir des fichiers par QR code", minutes: 4, steps: ["Affichez le QR code de l'onglet Travaux au comptoir, ou partagez le lien.", "Le client scanne, choisit une photo ou un document, indique ses options (copies, couleur, recto-verso, format, finition) et envoie.", "Le travail arrive dans « À traiter » avec un numéro ; le client garde un lien de suivi."], tip: "Faites d'abord un essai avec le mode test : vos essais restent séparés des vrais travaux." },
+      { title: "Traiter un travail", minutes: 4, steps: ["Faites avancer chaque travail : Reçu, En impression, Prêt, puis Retiré. Vous pouvez aussi l'annuler.", "Indiquez le nombre de pages : le prix est calculé avec vos tarifs (Réglages) et reste modifiable.", "Téléchargez le fichier du client pour l'imprimer ; il est supprimé 7 jours après le retrait."] },
+      { title: "Vos clients enregistrés", minutes: 3, steps: ["Chaque commande, par QR code ou au comptoir, enregistre automatiquement son client.", "L'onglet Clients montre ses travaux, ce qu'il a payé et ce qu'il doit encore retirer.", "Appelez ou écrivez sur WhatsApp en un geste."] },
+      { title: "Lire les rapports", minutes: 4, steps: ["Choisissez la période : aujourd'hui, 7 jours, 30 jours ou tout.", "Regardez les recettes, les dépenses et le résultat ; renseignez le prix des travaux prêts ou retirés pour des chiffres justes.", "Le graphique, les meilleurs clients et les répartitions (couleur, format, finitions) montrent ce qui rapporte. Exportez en CSV pour Excel."] },
+    ],
+  },
   transport: {
     id: "transport", title: "MiniSoft Transport : livraisons et suivi", goal: "Commandes, livreurs et suivi des colis.",
     lessons: [
@@ -115,10 +125,10 @@ function customModule(spec: AppSpec): FormationModule {
       ...selects.map((f) => `« ${f.label} » se choisit dans une liste : ${f.options!.slice(0, 6).join(", ")}.`),
       "Pour corriger, ouvrez l'élément puis modifiez-le ; la recherche et les filtres retrouvent vite une ligne.",
     ];
-    return { title: `${e.icon ? e.icon + " " : ""}${e.labelPlural}`, minutes: 3, steps };
+    return { title: `${e.icon ? e.icon + " " : ""}${e.labelPlural}`, minutes: 3, steps, visual: entityVisual(e) };
   });
   if (spec.dashboard.length) {
-    lessons.push({ title: "Lire le tableau de bord", minutes: 3, steps: ["Le tableau de bord se met à jour avec vos saisies.", ...spec.dashboard.slice(0, 6).map((w) => `« ${w.label} » : ${{ count: "nombre d'éléments", sum: "total", monthly: "évolution par mois", breakdown: "répartition", recent: "derniers ajouts", low_stock: "alertes de stock bas" }[w.type]}.`)] });
+    lessons.push({ title: "Lire le tableau de bord", minutes: 3, steps: ["Le tableau de bord se met à jour avec vos saisies.", ...spec.dashboard.slice(0, 6).map((w) => `« ${w.label} » : ${{ count: "nombre d'éléments", sum: "total", monthly: "évolution par mois", breakdown: "répartition", recent: "derniers ajouts", low_stock: "alertes de stock bas" }[w.type]}.`)], visual: dashboardVisual(spec.dashboard.map((w) => w.label)) });
   }
   return { id: "logiciel", title: `Votre logiciel « ${spec.name} » pas à pas`, goal: "Comment chaque partie de votre logiciel fonctionne.", lessons };
 }

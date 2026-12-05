@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { formationFor } from "@/lib/formation";
+import { FORMATION, formationFor } from "@/lib/formation";
+import { visualFor } from "@/lib/formation-visuals";
 import type { AppSpec } from "@/lib/spec";
 
 const clients = {
@@ -26,5 +27,25 @@ describe("formation par logiciel", () => {
   });
   it("utilise les leçons du type pour Shop, Bureau et Transport", () => {
     for (const m of ["shop", "bureau", "transport"] as const) expect(formationFor({ ...spec, module: m }).some((x) => x.id === m)).toBe(true);
+  });
+});
+
+describe("illustrations de la formation", () => {
+  const modules = (["shop", "bureau", "ecole", "transport", "imprimerie"] as const).flatMap((m) => formationFor({ ...spec, module: m }));
+  const lessons = [...FORMATION, ...modules, ...formationFor(spec)].flatMap((m) => m.lessons);
+  it("chaque leçon a une illustration, et chaque pastille renvoie à une étape existante", () => {
+    for (const l of lessons) {
+      const v = l.visual ?? visualFor(l.title);
+      expect(v, `leçon sans illustration : ${l.title}`).toBeDefined();
+      const pins = v!.blocks.map((b) => b.n).filter((n): n is number => typeof n === "number");
+      for (const n of pins) expect(n, `${l.title} : pastille ${n}`).toBeLessThanOrEqual(l.steps.length);
+      expect(new Set(pins).size, `${l.title} : pastilles en double`).toBe(pins.length);
+    }
+  });
+  it("l'illustration d'un logiciel sur mesure montre ses vrais champs", () => {
+    const own = formationFor(spec).find((m) => m.id === "logiciel")!.lessons[0]!;
+    const labels = JSON.stringify(own.visual);
+    expect(labels).toContain("Nom");
+    expect(labels).toContain("Nouveau");
   });
 });

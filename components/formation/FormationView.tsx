@@ -1,4 +1,6 @@
 import { CONCLUSION_VIDEO, type FormationModule } from "@/lib/formation";
+import { visualFor } from "@/lib/formation-visuals";
+import { LessonVisual } from "./LessonVisual";
 
 /** Affichage de la formation (modules dépliables + vidéo de conclusion). Sans état : utilisable côté serveur et client. */
 export function FormationView({ modules }: { modules: FormationModule[] }) {
@@ -12,6 +14,7 @@ export function FormationView({ modules }: { modules: FormationModule[] }) {
             {m.lessons.map((l) => (
               <details key={l.title} className="rounded-xl border border-slate-200 bg-white p-3">
                 <summary className="cursor-pointer font-medium text-slate-900">{l.title} <span className="ml-1 text-xs font-normal text-slate-500">· {l.minutes} min</span></summary>
+                {(() => { const v = l.visual ?? visualFor(l.title); return v ? <LessonVisual visual={v} /> : null; })()}
                 <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-slate-700">{l.steps.map((s) => <li key={s}>{s}</li>)}</ol>
                 {l.tip && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">Astuce : {l.tip}</p>}
               </details>
